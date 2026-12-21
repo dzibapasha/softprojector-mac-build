@@ -57,7 +57,7 @@ MediaWidget::MediaWidget(QWidget *parent) :
 
 
     connect(player, &QMediaPlayer::playbackStateChanged, mediaControls, &MediaControl::updatePlayerState);
-    connect(player, SIGNAL(error(QMediaPlayer::Error)), this, SLOT(displayErrorMessage()));
+    connect(player, &QMediaPlayer::errorOccurred, this, [this](QMediaPlayer::Error, const QString &){ displayErrorMessage(); });
     connect(player, SIGNAL(durationChanged(qint64)), mediaControls, SLOT(setMaximumTime(qint64)));
     connect(player, SIGNAL(positionChanged(qint64)), mediaControls, SLOT(updateTime(qint64)));
     connect(audioOutput, &QAudioOutput::volumeChanged, this, [this](float v){ mediaControls->setVolume(int(v*100.0f+0.5f)); });

@@ -7,7 +7,7 @@ on:
 
 jobs:
   build:
-    runs-on: macos-15-intel     # Mac на чипе Apple Silicon (arm64)
+    runs-on: macos-15-intel   # очередь на Mac с Apple Silicon переполнена; программа собирается сразу для Intel и Apple Silicon
     steps:
       - uses: actions/checkout@v4
 
@@ -59,13 +59,23 @@ jobs:
           cp -R src/mac_build/bin/SoftProjector.app /tmp/smoke/SoftProjector.app
           APP=/tmp/smoke/SoftProjector.app
           export SOFTPROJECTOR_REMOTE_TEST_PIN=123456 QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software
+          # 1st start creates the database; the program keeps it locked while running,
+          # so it is stopped before the test song is added.
+          "$APP/Contents/MacOS/SoftProjector" > smoke-app-first.log 2>&1 &
+          APP_PID=$!
+          for i in $(seq 1 60); do
+            curl -s -o /dev/null http://127.0.0.1:8765/ && break
+            sleep 1
+          done
+          kill $APP_PID || true
+          sleep 2
+          sqlite3 "$APP/Contents/MacOS/spData.sqlite" "INSERT INTO Songbooks(name,info) VALUES('Test',''); INSERT INTO Songs(songbook_id,number,title,song_text) VALUES(1,7,'Тестовая песня','Куплет 1'||char(10)||'Первая строка'||char(10)||'Вторая строка'||char(10)||'Припев'||char(10)||'Слова припева');"
           "$APP/Contents/MacOS/SoftProjector" > smoke-app.log 2>&1 &
           APP_PID=$!
           for i in $(seq 1 60); do
             curl -s -o /dev/null http://127.0.0.1:8765/ && break
             sleep 1
           done
-          sqlite3 "$APP/Contents/MacOS/spData.sqlite" "INSERT INTO Songbooks(name,info) VALUES('Test',''); INSERT INTO Songs(songbook_id,number,title,song_text) VALUES(1,7,'Тестовая песня','Куплет 1'||char(10)||'Первая строка'||char(10)||'Вторая строка'||char(10)||'Припев'||char(10)||'Слова припева');"
           python3 tools/remote_smoke_test.py http://127.0.0.1:8765 123456 2>&1 | tee smoke-result.log
           kill $APP_PID || true
 
@@ -77,6 +87,7 @@ jobs:
           path: |
             smoke-result.log
             smoke-app.log
+            smoke-app-first.log
             pdf-test.log
           if-no-files-found: ignore
 

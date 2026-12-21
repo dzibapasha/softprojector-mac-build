@@ -811,46 +811,46 @@ void BibleSettingWidget::setDispScreen4Visible(bool visible)
     ui->groupBoxUseDisp4->setVisible(visible);
 }
 
-void BibleSettingWidget::on_comboBoxPrimaryBible_activated(const QString &arg1)
+void BibleSettingWidget::on_comboBoxPrimaryBible_textActivated(const QString &arg1)
 {
     updateSecondaryBibleMenu();
     updateOperatorBibleMenu();
 }
 
-void BibleSettingWidget::on_comboBoxPrimaryBible2_activated(const QString &arg1)
+void BibleSettingWidget::on_comboBoxPrimaryBible2_textActivated(const QString &arg1)
 {
     updateSecondaryBibleMenu2();
     updateTrinaryBibleMenu2();
 }
 
-void BibleSettingWidget::on_comboBoxPrimaryBible3_activated(const QString &arg1)
+void BibleSettingWidget::on_comboBoxPrimaryBible3_textActivated(const QString &arg1)
 {
     updateSecondaryBibleMenu3();
     updateTrinaryBibleMenu3();
 }
 
-void BibleSettingWidget::on_comboBoxPrimaryBible4_activated(const QString &arg1)
+void BibleSettingWidget::on_comboBoxPrimaryBible4_textActivated(const QString &arg1)
 {
     updateSecondaryBibleMenu4();
     updateTrinaryBibleMenu4();
 }
 
-void BibleSettingWidget::on_comboBoxSecondaryBible_activated(const QString &arg1)
+void BibleSettingWidget::on_comboBoxSecondaryBible_textActivated(const QString &arg1)
 {
     updateTrinaryBibleMenu();
 }
 
-void BibleSettingWidget::on_comboBoxSecondaryBible2_activated(const QString &arg1)
+void BibleSettingWidget::on_comboBoxSecondaryBible2_textActivated(const QString &arg1)
 {
     updateTrinaryBibleMenu2();
 }
 
-void BibleSettingWidget::on_comboBoxSecondaryBible3_activated(const QString &arg1)
+void BibleSettingWidget::on_comboBoxSecondaryBible3_textActivated(const QString &arg1)
 {
     updateTrinaryBibleMenu3();
 }
 
-void BibleSettingWidget::on_comboBoxSecondaryBible4_activated(const QString &arg1)
+void BibleSettingWidget::on_comboBoxSecondaryBible4_textActivated(const QString &arg1)
 {
     updateTrinaryBibleMenu4();
 }

@@ -64,14 +64,14 @@ private slots:
     void updateTrinaryBibleMenu4();
     void updateOperatorBibleMenu();
 
-    void on_comboBoxPrimaryBible_activated(const QString &arg1);
-    void on_comboBoxPrimaryBible2_activated(const QString &arg1);
-    void on_comboBoxPrimaryBible3_activated(const QString &arg1);
-    void on_comboBoxPrimaryBible4_activated(const QString &arg1);
-    void on_comboBoxSecondaryBible_activated(const QString &arg1);
-    void on_comboBoxSecondaryBible2_activated(const QString &arg1);
-    void on_comboBoxSecondaryBible3_activated(const QString &arg1);
-    void on_comboBoxSecondaryBible4_activated(const QString &arg1);
+    void on_comboBoxPrimaryBible_textActivated(const QString &arg1);
+    void on_comboBoxPrimaryBible2_textActivated(const QString &arg1);
+    void on_comboBoxPrimaryBible3_textActivated(const QString &arg1);
+    void on_comboBoxPrimaryBible4_textActivated(const QString &arg1);
+    void on_comboBoxSecondaryBible_textActivated(const QString &arg1);
+    void on_comboBoxSecondaryBible2_textActivated(const QString &arg1);
+    void on_comboBoxSecondaryBible3_textActivated(const QString &arg1);
+    void on_comboBoxSecondaryBible4_textActivated(const QString &arg1);
     void on_buttonBrowseBackground_clicked();
     void on_buttonBrowseBackground2_clicked();
     void on_buttonBrowseBackground3_clicked();
