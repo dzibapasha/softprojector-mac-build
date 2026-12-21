@@ -7,7 +7,7 @@ on:
 
 jobs:
   build:
-    runs-on: macos-15     # Mac на чипе Apple Silicon (arm64)
+    runs-on: macos-15-intel     # Mac на чипе Apple Silicon (arm64)
     steps:
       - uses: actions/checkout@v4
 
@@ -30,7 +30,7 @@ jobs:
       - name: Build
         working-directory: src
         run: |
-          qmake softProjector.pro CONFIG+=release
+          set -o pipefail; qmake softProjector.pro CONFIG+=release QMAKE_APPLE_DEVICE_ARCHS="x86_64 arm64"
           make -j4 2>&1 | tee ../build.log
 
       - name: Package .app
