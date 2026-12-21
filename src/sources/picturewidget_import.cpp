@@ -25,6 +25,8 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QImage>
+#include <QDateTime>
+#include <QDirIterator>
 #include <QProcess>
 #include <QProgressDialog>
 #include <QTemporaryDir>
@@ -135,7 +137,7 @@ static bool convertWithPowerPoint(const QString &input, const QString &fallbackD
     }
 
     const QString inCopy = workDir + QStringLiteral("/import.") + QFileInfo(input).suffix();
-    const QString outPdf = workDir + QStringLiteral("/import.pdf");
+    QString outPdf = workDir + QStringLiteral("/import.pdf");
     QFile::remove(inCopy);
     QFile::remove(outPdf);
     if (!QFile::copy(input, inCopy))
@@ -152,27 +154,34 @@ static bool convertWithPowerPoint(const QString &input, const QString &fallbackD
         return false;
     }
     QTextStream out(&script);
+    // Paths are handed to PowerPoint as file references (POSIX file). Given a plain text path,
+    // PowerPoint may treat it as a name in its own folder and save the PDF somewhere else.
     out << "on run argv\n"
-           "  set inPath to item 1 of argv\n"
-           "  set outPath to item 2 of argv\n"
-           "  tell application \"Microsoft PowerPoint\"\n"
-           "    try\n"
-           "      open inPath\n"
-           "    on error\n"
-           "      open (POSIX file inPath)\n"
-           "    end try\n"
-           "    delay 1\n"
-           "    set thePres to active presentation\n"
-           "    try\n"
-           "      save thePres in outPath as save as PDF\n"
-           "    on error\n"
-           "      save thePres in (POSIX file outPath) as save as PDF\n"
-           "    end try\n"
-           "    close thePres saving no\n"
-           "  end tell\n"
+           "  set inFile to POSIX file (item 1 of argv)\n"
+           "  set outFile to POSIX file (item 2 of argv)\n"
+           "  with timeout of 200 seconds\n"
+           "    tell application \"Microsoft PowerPoint\"\n"
+           "      launch\n"
+           "      open inFile\n"
+           "      set waited to 0\n"
+           "      repeat while (count of presentations) = 0 and waited < 40\n"
+           "        delay 0.5\n"
+           "        set waited to waited + 1\n"
+           "      end repeat\n"
+           "      set thePres to active presentation\n"
+           "      try\n"
+           "        save thePres in outFile as save as PDF\n"
+           "      on error\n"
+           "        save thePres in (outFile as text) as save as PDF\n"
+           "      end try\n"
+           "      close thePres saving no\n"
+           "    end tell\n"
+           "  end timeout\n"
+           "  return \"ok\"\n"
            "end run\n";
     script.close();
 
+    const QDateTime started = QDateTime::currentDateTime().addSecs(-2);
     QProcess process;
     QString runError;
     const bool ran = runAndWait(process, QStringLiteral("/usr/bin/osascript"),
@@ -186,14 +195,39 @@ static bool convertWithPowerPoint(const QString &input, const QString &fallbackD
         *errorText = runError;
         return false;
     }
-    if (!QFileInfo::exists(outPdf))
+
+    // Some PowerPoint versions put the PDF next to the presentation or in their Documents folder:
+    // a PDF that appeared in PowerPoint's folder during the conversion is accepted too.
+    QString found = QFileInfo::exists(outPdf) ? outPdf : QString();
+    if (found.isEmpty() && QFileInfo(container).isDir())
     {
+        QDirIterator it(container, QStringList() << QStringLiteral("*.pdf"), QDir::Files, QDirIterator::Subdirectories);
+        QDateTime newest;
+        while (it.hasNext())
+        {
+            const QFileInfo fi(it.next());
+            if (fi.lastModified() >= started && (newest.isNull() || fi.lastModified() > newest))
+            {
+                newest = fi.lastModified();
+                found = fi.absoluteFilePath();
+            }
+        }
+    }
+
+    if (found.isEmpty())
+    {
+        QString details = QString::fromUtf8(process.readAllStandardError()).trimmed();
+        if (details.contains(QLatin1String("-1743")))
+            details = L("macOS did not allow SoftProjector to control PowerPoint. Open System Settings > Privacy & Security > Automation and turn on Microsoft PowerPoint under SoftProjector.",
+                        "macOS не разрешил SoftProjector управлять PowerPoint. Откройте Системные настройки > Конфиденциальность и безопасность > Автоматизация и включите Microsoft PowerPoint у SoftProjector.",
+                        "macOS не дозволив SoftProjector керувати PowerPoint. Відкрийте Системні параметри > Конфіденційність і безпека > Автоматизація та увімкніть Microsoft PowerPoint у SoftProjector.");
         *errorText = L("PowerPoint did not create the PDF. If macOS or PowerPoint asked for permission to access files, allow it and try again.",
                        "PowerPoint не создал PDF. Если macOS или PowerPoint спросили разрешение на доступ к файлам, разрешите и повторите.",
                        "PowerPoint не створив PDF. Якщо macOS або PowerPoint запитали дозвіл на доступ до файлів, дозвольте і повторіть.")
-                + QLatin1Char('\n') + QString::fromUtf8(process.readAllStandardError()).trimmed();
+                + (details.isEmpty() ? QString() : QStringLiteral("\n\n") + details);
         return false;
     }
+    outPdf = found;
     *pdfPath = outPdf;
     return true;
 }

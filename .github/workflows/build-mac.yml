@@ -38,6 +38,9 @@ jobs:
         run: |
           APP=mac_build/bin/SoftProjector.app
           macdeployqt "$APP" -qmldir=qml -codesign=-
+          # shows in the log that the icon and the app description made it into the bundle
+          plutil -p "$APP/Contents/Info.plist"
+          ls "$APP/Contents/Resources" | grep -i icns
           # переводы программа ищет рядом с исполняемым файлом
           mkdir -p "$APP/Contents/MacOS/translations"
           cp translations/*.qm "$APP/Contents/MacOS/translations/"

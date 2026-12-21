@@ -3,6 +3,7 @@
 
 #include "../headers/pdfrender.hpp"
 
+#include <math.h>
 #import <CoreGraphics/CoreGraphics.h>
 #import <Foundation/Foundation.h>
 
@@ -87,7 +88,19 @@ int spPdfRenderPage(void *doc, int pageIndex, int width, int height, unsigned ch
     CGContextSetInterpolationQuality(ctx, kCGInterpolationHigh);
 
     // Fits the page into the picture, keeping the proportions and applying the page rotation.
-    CGAffineTransform transform = CGPDFPageGetDrawingTransform(page, kCGPDFCropBox, target, 0, true);
+    // CGPDFPageGetDrawingTransform only ever scales DOWN, so a page smaller than the picture
+    // (an A4 page is 595x842 points) would stay small in a big white frame. The transform is
+    // therefore taken for a rectangle of the page's own size (scale 1) and the scaling is added here.
+    double pw = 0, ph = 0;
+    if (!spPdfPageSize(doc, pageIndex, &pw, &ph))
+    {
+        CGContextRelease(ctx);
+        return 0;
+    }
+    const double scale = fmin((double)width / pw, (double)height / ph);
+    CGContextTranslateCTM(ctx, ((double)width - pw * scale) / 2.0, ((double)height - ph * scale) / 2.0);
+    CGContextScaleCTM(ctx, scale, scale);
+    CGAffineTransform transform = CGPDFPageGetDrawingTransform(page, kCGPDFCropBox, CGRectMake(0, 0, pw, ph), 0, true);
     CGContextConcatCTM(ctx, transform);
     CGContextDrawPDFPage(ctx, page);
 

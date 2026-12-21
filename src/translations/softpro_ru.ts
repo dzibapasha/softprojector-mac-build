@@ -1191,7 +1191,7 @@ Verse 2
     </message>
     <message>
         <source>Show Display Screen on SoftProjector Startup</source>
-        <translation type="unfinished"></translation>
+        <translation>Открывать экран проектора при запуске SoftProjector</translation>
     </message>
 </context>
 <context>

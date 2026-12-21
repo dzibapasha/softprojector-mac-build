@@ -1690,7 +1690,7 @@ Verse 2
     <message>
         <location filename="../generalsettingwidget.ui" line="137"/>
         <source>Show Display Screen on SoftProjector Startup</source>
-        <translation type="unfinished"></translation>
+        <translation>Відкривати екран проектора під час запуску SoftProjector</translation>
     </message>
     <message>
         <location filename="../generalsettingwidget.ui" line="147"/>

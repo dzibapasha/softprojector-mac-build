@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Writes a small 2-page PDF (page 1 portrait with big black text, page 2 landscape) with no libraries."""
+"""Writes a small 2-page PDF (page 1 portrait, page 2 landscape; big black text and a black corner square) with no libraries."""
 import sys
 
 def build(path):
@@ -8,7 +8,8 @@ def build(path):
     cat = add(None); pages = add(None)
     font = add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>")
     def page(w, h, text, size):
-        content = "BT /F1 %d Tf 40 %d Td (%s) Tj ET" % (size, h // 2, text)
+        # text in the middle, and a small black square in the bottom-left corner of the page
+        content = "BT /F1 %d Tf 40 %d Td (%s) Tj ET 0 0 0 rg 0 0 20 20 re f" % (size, h // 2, text)
         c = add("<< /Length %d >>\nstream\n%s\nendstream" % (len(content), content))
         return add("<< /Type /Page /Parent %d 0 R /MediaBox [0 0 %d %d] /Resources << /Font << /F1 %d 0 R >> >> /Contents %d 0 R >>" % (pages, w, h, font, c))
     p1 = page(400, 600, "HELLO", 90)

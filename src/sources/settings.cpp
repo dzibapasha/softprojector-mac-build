@@ -737,7 +737,7 @@ GeneralSettings::GeneralSettings()
     displayScreen3 = -1;
     displayScreen4 = -1;
     currentThemeId = 0;
-    displayOnStartUp = false;
+    displayOnStartUp = true; // the projector screen opens by itself when the program starts
     settingsChangedAll = false;
     settingsChangedMulti = false;
     settingsChangedSingle = false;

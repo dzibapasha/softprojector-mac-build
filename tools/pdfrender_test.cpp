@@ -55,6 +55,14 @@ int main(int argc, char **argv)
             for (int x = 0; x < W; ++x)
                 if (buffer[(size_t(y) * W + x) * 4] < 100)
                     ++darkTop;
+        // the page must fill the whole picture: the corner square must reach the bottom-left corner
+        // (CoreGraphics never scales a page up by itself, which once left small pages in a big white frame)
+        const unsigned char *corner = &buffer[(size_t(H - 3) * W + 3) * 4];
+        if (corner[0] > 100)
+        {
+            std::printf("FAIL: page %d does not fill the picture (bottom-left corner is not dark)\n", i + 1);
+            ++failures;
+        }
         if (darkTop != 0)
         {
             std::printf("FAIL: page %d has dark pixels in the top quarter (image may be flipped)\n", i + 1);

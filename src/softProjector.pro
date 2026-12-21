@@ -178,6 +178,10 @@ msvc {
 }
 
 macx {
+    # app icon and the description macOS reads (name, icon, permission texts for PowerPoint and the network)
+    ICON = softprojector.icns
+    QMAKE_INFO_PLIST = Info.plist
+
     # keeps the web remote responsive while the program is behind other windows (OBS etc.)
     OBJECTIVE_SOURCES += sources/appnap_mac.mm \
         sources/pdfrender_mac.mm
