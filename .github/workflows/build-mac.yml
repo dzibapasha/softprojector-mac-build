@@ -7,7 +7,7 @@ on:
 
 jobs:
   build:
-    runs-on: macos-14     # Mac на чипе Apple Silicon (arm64)
+    runs-on: macos-15     # Mac на чипе Apple Silicon (arm64)
     steps:
       - uses: actions/checkout@v4
 
