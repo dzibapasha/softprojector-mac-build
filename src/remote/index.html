@@ -52,10 +52,13 @@ input{font:inherit;color:inherit}
    Tabs never switch by themselves; opening an item stays inside the same tab. */
 main{min-height:0;display:flex;flex-direction:column;padding:10px 16px 0}
 .pane{display:none;flex:1;min-height:0}
-#app[data-tab="bible"] #paneBible,#app[data-tab="songs"] #paneSongs,#app[data-tab="slides"] #paneSlides{display:grid}
+#app[data-tab="bible"] #paneBible,#app[data-tab="songs"] #paneSongs,#app[data-tab="slides"] #paneSlides,#app[data-tab="ann"] #paneAnn{display:grid}
 .pane{grid-template-columns:minmax(0,1fr)}
 .nav,.detail{min-height:0;display:flex;flex-direction:column}
 .backbtn{align-self:flex-start;margin-bottom:10px}
+@media (max-width:520px){
+  .tab{font-size:14px;padding:0 2px}
+}
 @media (max-width:859px){
   .pane[data-open="1"] .nav{display:none}
   .pane:not([data-open="1"]) .detail{display:none}
@@ -73,6 +76,21 @@ main{min-height:0;display:flex;flex-direction:column;padding:10px 16px 0}
 .tbtn--on{background:#1d3347;border-color:#6fb0e6;color:#fff;box-shadow:inset 0 -3px 0 #6fb0e6}
 .sect{grid-column:1/-1;font-size:15px;font-weight:700;letter-spacing:.02em;color:var(--muted);margin:16px 4px 2px;text-transform:uppercase}
 .sect:first-child{margin-top:4px}
+.searchrow{display:flex;gap:8px;margin-bottom:10px}
+.searchrow .search{margin:0;flex:1;min-width:0}
+.netbtn{flex:none;min-height:52px;padding:0 14px;border-radius:12px;border:1px solid #3f7a62;background:#2a4a3d;font-weight:650;font-size:15px}
+.netbtn:active{background:#33604f}
+.bigbtn{display:block;width:100%;min-height:56px;margin:8px 0;border-radius:14px;border:1px solid #3f7a62;background:#2a4a3d;font-size:18px;font-weight:700}
+.sheet--big{max-width:680px;max-height:calc(100dvh - 40px);overflow-y:auto;-webkit-overflow-scrolling:touch}
+.step{font-weight:700;font-size:17px;margin:16px 0 6px}
+.step:first-of-type{margin-top:4px}
+.field{width:100%;min-height:52px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--bg);font-size:18px;outline:none}
+.field:focus,.area:focus{border-color:var(--live)}
+.area{width:100%;min-height:200px;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--bg);font:17px/1.4 var(--font);outline:none;resize:vertical}
+.small{color:var(--muted);font-size:14px;margin:4px 2px 0}
+.pv{margin-top:8px;display:flex;flex-direction:column;gap:6px}
+.pv__v{padding:8px 12px;border-radius:10px;background:var(--bg);border:1px solid var(--line);font-size:15px;white-space:pre-wrap}
+.pv__l{font-size:13px;font-weight:700;color:var(--muted)}
 .livecard{border-color:var(--live)!important;background:var(--live-bg)!important}
 .livecard .item__meta{color:var(--live)}
 .lang{flex:none;min-height:36px;min-width:46px;border-radius:10px;border:1px solid var(--line);background:var(--bg);
@@ -137,7 +155,9 @@ main{min-height:0;display:flex;flex-direction:column;padding:10px 16px 0}
 
 /* ---------- Библия ---------- */
 .grid{display:grid;gap:8px}
-.grid--books{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+.grid--books{grid-template-columns:minmax(0,1fr)}
+.grid--books .cell{flex-direction:row;justify-content:space-between;text-align:left;padding:8px 16px;min-height:52px;font-size:18px}
+.grid--books .cell__sub{font-size:14px}
 .grid--nums{grid-template-columns:repeat(auto-fill,minmax(64px,1fr))}
 .cell{min-height:56px;border-radius:12px;border:1px solid var(--line);background:var(--surface);font-weight:600;padding:6px 8px;
   display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;overflow-wrap:anywhere}
@@ -208,6 +228,7 @@ button:disabled{opacity:.4}
       <button class="tab" role="tab" data-tab="bible" id="tabBible"></button>
       <button class="tab" role="tab" data-tab="songs" id="tabSongs"></button>
       <button class="tab" role="tab" data-tab="slides" id="tabSlides"></button>
+      <button class="tab" role="tab" data-tab="ann" id="tabAnn"></button>
     </div>
   </div>
 
@@ -226,8 +247,11 @@ button:disabled{opacity:.4}
     </section>
     <section class="pane" id="paneSongs">
       <div class="nav">
-        <input class="search" id="q" type="search" inputmode="search" autocomplete="off" autocorrect="off"
-               autocapitalize="off" spellcheck="false">
+        <div class="searchrow">
+          <input class="search" id="q" type="search" inputmode="search" autocomplete="off" autocorrect="off"
+                 autocapitalize="off" spellcheck="false">
+          <button class="netbtn" id="bNet"></button>
+        </div>
         <div class="bar" id="songBar"></div>
         <div class="scroll" id="results"></div>
       </div>
@@ -243,6 +267,15 @@ button:disabled{opacity:.4}
       <div class="detail">
         <button class="btn backbtn" id="backSlides"></button>
         <div class="scroll" id="slidesBox"></div>
+      </div>
+    </section>
+    <section class="pane" id="paneAnn">
+      <div class="nav">
+        <div class="scroll" id="annList"></div>
+      </div>
+      <div class="detail">
+        <button class="btn backbtn" id="backAnn"></button>
+        <div class="scroll" id="annBox"></div>
       </div>
     </section>
   </main>
@@ -265,6 +298,7 @@ button:disabled{opacity:.4}
 /* ================= тексты ================= */
 const I18N = {
   ru: {
+    tAnn:'Объявления', annEmpty:'Объявлений пока нет. Их добавляет оператор на компьютере.', toAnn:'‹ К объявлениям', annPick:'Выберите объявление.', net:'Из интернета', nsTitle:'Новая песня из интернета', ns1:'1. Название песни или первая строчка', nsSearch:'Искать слова в интернете', nsSearchHint:'Откроется новая вкладка. Откройте сайт с песней, выделите слова, нажмите «Скопировать» и вернитесь на эту вкладку.', ns2:'2. Вставьте слова песни сюда', ns2Hint:'Нажмите и подержите палец в поле, затем «Вставить».', nsPaste:'Вставить', ns3:'3. Проверьте', nsName:'Название песни', nsSaveShow:'Сохранить и показать', nsSave:'Только сохранить', nsSaved:'Песня добавлена в сборник «{b}»', nsEmpty:'Сначала вставьте слова песни.', nsNotFound:'Такой песни нет в сборниках.', nsFind:'Найти «{q}» в интернете', nsQuery:' слова песни', nsVerses:'Куплетов и припевов: {n}',
     ot:'Ветхий Завет', nt:'Новый Завет', tSongs:'Песни', songbooks:'Сборники', allBooks:'‹ Сборники', toList:'‹ К списку', toBooks:'‹ К книгам', toShows:'‹ К презентациям', nowLive:'Сейчас на экране', noSongs:'Песен пока нет. Добавьте сборник в программе на компьютере.', songsN:'песен: {n}', qHint2:'Выберите сборник или введите номер или слова песни.',
     pinTitle:'Введите PIN-код', pinHint:'PIN показан в программе на компьютере, в меню «Веб-пульт».',
     pinGo:'Войти', pinWrong:'Неверный PIN-код', pinBlocked:'Слишком много попыток. Подождите минуту.',
@@ -292,6 +326,7 @@ const I18N = {
     errGeneric:'Не получилось. Попробуйте ещё раз.', notFound:'Песня не найдена'
   },
   uk: {
+    tAnn:'Оголошення', annEmpty:'Оголошень поки немає. Їх додає оператор на комп’ютері.', toAnn:'‹ До оголошень', annPick:'Оберіть оголошення.', net:'З інтернету', nsTitle:'Нова пісня з інтернету', ns1:'1. Назва пісні або перший рядок', nsSearch:'Шукати слова в інтернеті', nsSearchHint:'Відкриється нова вкладка. Відкрийте сайт із піснею, виділіть слова, натисніть «Скопіювати» і поверніться на цю вкладку.', ns2:'2. Вставте слова пісні сюди', ns2Hint:'Натисніть і потримайте палець у полі, потім «Вставити».', nsPaste:'Вставити', ns3:'3. Перевірте', nsName:'Назва пісні', nsSaveShow:'Зберегти й показати', nsSave:'Лише зберегти', nsSaved:'Пісню додано до збірника «{b}»', nsEmpty:'Спочатку вставте слова пісні.', nsNotFound:'Такої пісні немає у збірниках.', nsFind:'Знайти «{q}» в інтернеті', nsQuery:' слова пісні', nsVerses:'Куплетів і приспівів: {n}',
     ot:'Старий Заповіт', nt:'Новий Заповіт', tSongs:'Пісні', songbooks:'Збірники', allBooks:'‹ Збірники', toList:'‹ До списку', toBooks:'‹ До книг', toShows:'‹ До презентацій', nowLive:'Зараз на екрані', noSongs:'Пісень поки немає. Додайте збірник у програмі на комп’ютері.', songsN:'пісень: {n}', qHint2:'Оберіть збірник або введіть номер чи слова пісні.',
     pinTitle:'Введіть PIN-код', pinHint:'PIN показано в програмі на комп’ютері, у меню «Веб-пульт».',
     pinGo:'Увійти', pinWrong:'Невірний PIN-код', pinBlocked:'Забагато спроб. Зачекайте хвилину.',
@@ -319,6 +354,7 @@ const I18N = {
     errGeneric:'Не вийшло. Спробуйте ще раз.', notFound:'Пісню не знайдено'
   },
   en: {
+    tAnn:'Announcements', annEmpty:'No announcements yet. The operator adds them on the computer.', toAnn:'‹ Back to announcements', annPick:'Pick an announcement.', net:'Internet', nsTitle:'New song from the internet', ns1:'1. Song title or first line', nsSearch:'Search the internet for the words', nsSearchHint:'A new tab opens. Open a page with the song, select the words, tap “Copy” and come back to this tab.', ns2:'2. Paste the words here', ns2Hint:'Touch and hold in the box, then “Paste”.', nsPaste:'Paste', ns3:'3. Check', nsName:'Song title', nsSaveShow:'Save and show', nsSave:'Save only', nsSaved:'Song added to the songbook “{b}”', nsEmpty:'Paste the words of the song first.', nsNotFound:'This song is not in the songbooks.', nsFind:'Find “{q}” on the internet', nsQuery:' lyrics', nsVerses:'Verses and choruses: {n}',
     ot:'Old Testament', nt:'New Testament', tSongs:'Songs', songbooks:'Songbooks', allBooks:'‹ Songbooks', toList:'‹ Back to list', toBooks:'‹ Back to books', toShows:'‹ Back to presentations', nowLive:'Now on screen', noSongs:'No songs yet. Add a songbook in the program on the computer.', songsN:'{n} songs', qHint2:'Pick a songbook, or type a song number or words.',
     pinTitle:'Enter PIN', pinHint:'The PIN is shown in the program on the computer, in the “Web remote” menu.',
     pinGo:'Sign in', pinWrong:'Wrong PIN', pinBlocked:'Too many attempts. Wait a minute.',
@@ -384,8 +420,8 @@ let rev = 0;
 let state = null;
 let online = true;
 let authOpen = false;
-let tab = ['bible', 'songs', 'slides'].includes(store.get('sp_tab')) ? store.get('sp_tab') : 'songs';
-const opened = { bible: false, songs: false, slides: false };   // is an item open inside the tab
+let tab = ['bible', 'songs', 'slides', 'ann'].includes(store.get('sp_tab')) ? store.get('sp_tab') : 'songs';
+const opened = { bible: false, songs: false, slides: false, ann: false };   // is an item open inside the tab
 let viewSong = null;      // {id, number, book, title, notes, verses:[{label,text}]}
 let songbooks = null;     // [{id, name, count}]
 let curBook = null;       // the songbook being browsed
@@ -472,6 +508,7 @@ function applyState(s) {
   markLiveVerse();
   markBible();
   markSlides();
+  markAnn();
 }
 
 function liveTypeName(t) { return T('t_' + t); }
@@ -519,13 +556,15 @@ function renderTabs() {
   $('#paneBible').dataset.open = opened.bible ? '1' : '0';
   $('#paneSongs').dataset.open = opened.songs ? '1' : '0';
   $('#paneSlides').dataset.open = opened.slides ? '1' : '0';
+  $('#paneAnn').dataset.open = opened.ann ? '1' : '0';
 }
 
 function setTab(t) {
   tab = t; store.set('sp_tab', t); renderTabs();
   if (t === 'bible') loadBooks();
   if (t === 'slides') loadSlides();
-  if (t === 'songs') loadSongbooks(true);   // re-read: a songbook may have been added on the computer
+  if (t === 'songs') loadSongbooks(true);
+  if (t === 'ann') loadAnn();   // re-read: a songbook may have been added on the computer
 }
 
 function setOpen(t, v) { opened[t] = v; renderTabs(); }
@@ -618,7 +657,10 @@ async function doSearch() {
     const r = await api('/api/songs?q=' + encodeURIComponent(q));
     if (seq !== searchSeq) return;
     box.replaceChildren();
-    if (!r.results.length) box.append(h('div', { class: 'hint', text: T('noResults') }));
+    if (!r.results.length) {
+      box.append(h('div', { class: 'hint', text: T('nsNotFound') }),
+        h('button', { class: 'bigbtn', text: T('nsFind', { q }), onclick: () => openNewSong(q) }));
+    }
     for (const x of r.results) box.append(songRow(x));
   } catch (e) { authErr(e); }
 }
@@ -985,6 +1027,138 @@ function markSlides() {
   lastSlideSig = sig;
 }
 
+
+/* ----- Объявления ----- */
+let anns = null;          // [{id, title, slides:[text]}]
+let aview = null;         // the opened announcement
+async function loadAnn() {
+  try {
+    const r = await api('/api/announcements');
+    anns = r.announcements || [];
+    if (aview) aview = anns.find(a => a.id === aview.id) || null;
+    renderAnnList(); renderAnn();
+  } catch (e) { if (!authErr(e)) toast(T('errGeneric')); }
+}
+function renderAnnList() {
+  const box = $('#annList');
+  box.replaceChildren();
+  if (!anns) return;
+  if (!anns.length) { box.append(h('div', { class: 'hint', text: T('annEmpty') })); return; }
+  for (const a of anns) {
+    box.append(h('div', { class: 'row' },
+      h('button', { class: 'item' + (aview && aview.id === a.id ? ' item--selected' : ''), onclick: () => openAnn(a) },
+        h('span', { class: 'item__body' },
+          h('div', { class: 'item__title', text: a.title || '—' }),
+          h('div', { class: 'item__meta', text: T('slideCount', { n: a.slides.length }) })))));
+  }
+}
+function openAnn(a) {
+  aview = a; renderAnn(); renderAnnList(); setOpen('ann', true); $('#annBox').scrollTop = 0;
+}
+function renderAnn() {
+  const box = $('#annBox');
+  box.replaceChildren();
+  if (!aview) { box.append(h('div', { class: 'hint', text: T('annPick') })); return; }
+  box.append(h('div', { class: 'song__head' }, h('h1', { class: 'song__title', text: aview.title })));
+  aview.slides.forEach((t, i) => {
+    box.append(h('button', { class: 'verse', 'data-i': i, onclick: () => cmd({ cmd: 'announce', id: aview.id, slide: i }) },
+      h('div', { class: 'verse__label', text: String(i + 1) }),
+      h('div', { class: 'verse__text', text: t.replace(/^(Слайд|Slide|Dia|Snímek|Folie)[^\n]*\n/i, '') })));
+  });
+  markAnn();
+}
+function markAnn() {
+  if (!aview) return;
+  const l = state && state.live;
+  const here = !!(l && l.type === 'announce' && l.announceId === aview.id && l.visible);
+  for (const el of document.querySelectorAll('#annBox .verse'))
+    el.classList.toggle('verse--live', here && Number(el.dataset.i) === l.current);
+}
+
+/* ----- Новая песня из интернета ----- */
+const draft = {
+  get() { try { return JSON.parse(localStorage.getItem('sp_newsong') || 'null'); } catch (_) { return null; } },
+  set(v) { try { localStorage.setItem('sp_newsong', JSON.stringify(v)); } catch (_) {} },
+  clear() { try { localStorage.removeItem('sp_newsong'); } catch (_) {} }
+};
+
+function openNewSong(query) {
+  const d = draft.get() || {};
+  const q = h('input', { class: 'field', type: 'text', autocomplete: 'off', value: query || d.q || '' });
+  const text = h('textarea', { class: 'area', autocapitalize: 'off', spellcheck: 'false' });
+  text.value = d.text || '';
+  const name = h('input', { class: 'field', type: 'text', autocomplete: 'off', placeholder: T('nsName') });
+  name.value = d.title || '';
+  let nameTouched = !!d.title;
+  const pv = h('div', { class: 'pv' });
+  const step3 = h('div', { hidden: true }, h('div', { class: 'step', text: T('ns3') }), name, pv);
+  const err = h('p', { class: 'err' });
+  const save = () => draft.set({ q: q.value, text: text.value, title: nameTouched ? name.value : '' });
+
+  let pvTimer = null, pvSeq = 0;
+  const preview = () => {
+    clearTimeout(pvTimer);
+    pvTimer = setTimeout(async () => {
+      const seq = ++pvSeq;
+      if (!text.value.trim()) { step3.hidden = true; return; }
+      try {
+        const r = await api('/api/song_preview', { method: 'POST', body: { title: nameTouched ? name.value : '', text: text.value } });
+        if (seq !== pvSeq) return;
+        step3.hidden = false;
+        if (!nameTouched) name.value = r.title || q.value.trim();
+        pv.replaceChildren(h('div', { class: 'small', text: T('nsVerses', { n: r.verses.length }) }),
+          ...r.verses.map(v => h('div', { class: 'pv__v' }, h('div', { class: 'pv__l', text: v.label }), v.text)));
+      } catch (e) { authErr(e); }
+    }, 350);
+  };
+  text.addEventListener('input', () => { save(); preview(); });
+  q.addEventListener('input', save);
+  name.addEventListener('input', () => { nameTouched = !!name.value.trim(); save(); });
+
+  const search = () => {
+    const s = q.value.trim();
+    if (!s) { q.focus(); return; }
+    save();
+    window.open('https://www.google.com/search?q=' + encodeURIComponent(s + T('nsQuery')), '_blank');
+  };
+  const paste = (navigator.clipboard && navigator.clipboard.readText)
+    ? h('button', { class: 'btn', text: T('nsPaste'), onclick: async () => {
+        try { const t = await navigator.clipboard.readText(); if (t) { text.value = t; save(); preview(); } } catch (_) { text.focus(); } } })
+    : null;
+
+  const finish = async (show) => {
+    err.textContent = '';
+    if (!text.value.trim()) { err.textContent = T('nsEmpty'); text.focus(); return; }
+    try {
+      const r = await api('/api/song_add', { method: 'POST', body: { title: name.value.trim() || q.value.trim(), text: text.value } });
+      draft.clear();
+      closeOverlay();
+      toast(T('nsSaved', { b: r.book }));
+      songbooks = null; curBook = null; bookSongs = null; $('#q').value = '';
+      if (tab !== 'songs') setTab('songs'); else loadSongbooks(true);
+      await openDbSong(r.id);
+      if (show) cmd({ cmd: 'song', source: 'db', id: r.id, verse: 0 });
+    } catch (e) { if (!authErr(e)) err.textContent = T('errGeneric'); }
+  };
+
+  $('#overlay').replaceChildren(h('div', { class: 'overlay' },
+    h('div', { class: 'sheet sheet--big' },
+      h('h2', { text: T('nsTitle') }),
+      h('div', { class: 'step', text: T('ns1') }), q,
+      h('button', { class: 'bigbtn', text: T('nsSearch'), onclick: search }),
+      h('div', { class: 'small', text: T('nsSearchHint') }),
+      h('div', { class: 'step', text: T('ns2') }), text,
+      h('div', { class: 'small', text: T('ns2Hint') }),
+      paste ? h('div', { class: 'song__actions' }, paste) : null,
+      step3, err,
+      h('div', { class: 'sheet__btns' },
+        h('button', { class: 'btn', text: T('cancel'), onclick: () => { draft.clear(); closeOverlay(); } }),
+        h('button', { class: 'btn', text: T('nsSave'), onclick: () => finish(false) }),
+        h('button', { class: 'btn btn--primary', text: T('nsSaveShow'), onclick: () => finish(true) })))));
+  if (text.value.trim()) preview();
+  if (!q.value) setTimeout(() => q.focus(), 50);
+}
+
 /* ----- окна ----- */
 function closeOverlay() { $('#overlay').replaceChildren(); }
 
@@ -1040,6 +1214,9 @@ function init() {
   $('#tabBible').textContent = T('tBible');
   $('#tabSongs').textContent = T('tSongs');
   $('#tabSlides').textContent = T('tSlides');
+  $('#tabAnn').textContent = T('tAnn');
+  $('#backAnn').textContent = T('toAnn');
+  $('#bNet').textContent = '＋ ' + T('net');
   $('#backBible').textContent = T('toBooks');
   $('#backSong').textContent = T('toList');
   $('#backSlides').textContent = T('toShows');
@@ -1060,6 +1237,8 @@ function init() {
   $('#backBible').addEventListener('click', () => setOpen('bible', false));
   $('#backSong').addEventListener('click', () => setOpen('songs', false));
   $('#backSlides').addEventListener('click', () => setOpen('slides', false));
+  $('#backAnn').addEventListener('click', () => setOpen('ann', false));
+  $('#bNet').addEventListener('click', () => openNewSong($('#q').value.trim()));
   $('#bLang').addEventListener('click', () => {
     const next = LANGS[(LANGS.indexOf(LANG) + 1) % LANGS.length];
     store.set('sp_lang', next);
@@ -1074,7 +1253,7 @@ function init() {
   document.addEventListener('visibilitychange', () => { if (!document.hidden && !authOpen) poll(); });
 
   renderTabs(); renderTop(); renderBanner(); renderDock();
-  renderSong(); renderBible(); renderSlides(); renderSongsNav(); renderBibleNav(); renderSlidesList();
+  renderSong(); renderBible(); renderSlides(); renderSongsNav(); renderBibleNav(); renderSlidesList(); renderAnn();
   if (!pin) showAuth(''); else { poll(); setTab(tab); }
 }
 init();

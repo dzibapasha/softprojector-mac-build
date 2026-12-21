@@ -36,6 +36,10 @@ class SoftProjector;
 // Returns the text for the language selected in the program (lang is "en", "ru" or "ua").
 QString remoteText(const QString &lang, const char *en, const char *ru, const char *ua);
 
+// A QR code picture of the given text (used for the web remote address).
+class QPixmap;
+QPixmap remoteQrPixmap(const QString &text, int size);
+
 // macOS only (appnap_mac.mm): keeps the program awake while it is behind other windows. Does nothing elsewhere.
 void remotePreventAppNap();
 
@@ -55,6 +59,7 @@ public:
     QString lastError() const { return m_lastError; }
     int activeClients() const;
     QStringList urls(int port) const;
+    QString bestUrl(int port) const;
 
     // Saves the settings and restarts the server if needed.
     void setConfig(bool enabled, int port, const QString &pin);
@@ -167,6 +172,7 @@ private:
     QSpinBox *m_port;
     QLineEdit *m_pin;
     QLabel *m_urls;
+    QLabel *m_qr;
 };
 
 #endif // REMOTESERVER_HPP

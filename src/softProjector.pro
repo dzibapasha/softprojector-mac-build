@@ -91,7 +91,11 @@ SOURCES += sources/main.cpp \
     sources/remoteserver.cpp \
     sources/softprojector_remote.cpp \
     sources/biblewidget_remote.cpp \
-    sources/picturewidget_import.cpp
+    sources/picturewidget_import.cpp \
+    sources/songwidget_remote.cpp \
+    sources/qrcodegen.cpp \
+    sources/updater.cpp \
+    sources/softprojector_update.cpp
 HEADERS += headers/softprojector.hpp \
     headers/songwidget.hpp \
     headers/biblewidget.hpp \
@@ -136,7 +140,10 @@ HEADERS += headers/softprojector.hpp \
     headers/spimageprovider.hpp \
     headers/mediacontrol.hpp \
     headers/remoteserver.hpp \
-    headers/pdfrender.hpp
+    headers/pdfrender.hpp \
+    headers/qrcodegen.hpp \
+    headers/updater.hpp \
+    headers/buildinfo.h
 FORMS += ui/softprojector.ui \
     ui/songwidget.ui \
     ui/biblewidget.ui \

@@ -39,6 +39,10 @@ public:
     SongsModel *songs_model;
     SongCounter counter;
 
+public:
+    // A song added from the tablet: listed for the operator without changing the selection.
+    void remoteAddSong(const Song &song, bool newSongbook);
+
 public slots:
     void retranslateUis();
     void deleteSong();

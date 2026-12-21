@@ -38,6 +38,10 @@ check("unchanged state answers 'same'", code == 200 and same.get("same") is True
 code, r = call("/api/songs?q=7")
 check("search by number", code == 200 and any(x["number"] == 7 for x in r.get("results", [])), r)
 
+code, r = call("/api/announcements")
+check("announcements list", code == 200 and isinstance(r.get("announcements"), list), r)
+code, r = call("/api/song_preview", {"title": "", "text": "Name\n\nline one\nline two\n\nChorus:\nla la\n\nline three\n\nChorus:\nla la"})
+check("pasted song is split", code == 200 and len(r.get("verses", [])) == 3 and r.get("title") == "Name", r)
 code, r = call("/api/songbooks")
 books = r.get("books", []) if isinstance(r, dict) else []
 check("songbooks list", code == 200 and any(b.get("count", 0) >= 1 for b in books), r)

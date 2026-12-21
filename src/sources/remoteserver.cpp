@@ -16,6 +16,9 @@
 ***************************************************************************/
 
 #include "../headers/remoteserver.hpp"
+#include <QPixmap>
+#include <QImage>
+#include "../headers/qrcodegen.hpp"
 #include "../headers/softprojector.hpp"
 
 #include <algorithm>
@@ -350,7 +353,7 @@ void RemoteServer::onReadyRead()
 
     bool ok = false;
     const int contentLength = req.headers.value(QByteArray("content-length"), QByteArray("0")).toInt(&ok);
-    if (!ok || contentLength < 0 || contentLength > 16384)
+    if (!ok || contentLength < 0 || contentLength > 49152)
     {
         s->setProperty("done", true);
         m_buffers.remove(s);
@@ -606,6 +609,47 @@ void RemoteServer::handleRequest(QTcpSocket *s, const Request &req)
         return;
     }
 
+    if (isGet && req.path == QLatin1String("/api/announcements"))
+    {
+        respondJson(s, 200, m_sp->remoteAnnouncements());
+        return;
+    }
+
+    // A song found on the internet: the tablet sends the copied words, the program splits them
+    // into verses (preview) or saves the song in the "New songs" songbook (add).
+    // Adding is allowed while the remote is locked; showing the song is not.
+    if (isPost && (req.path == QLatin1String("/api/song_preview") || req.path == QLatin1String("/api/song_add")))
+    {
+        QJsonParseError parseError;
+        const QJsonDocument doc = QJsonDocument::fromJson(req.body, &parseError);
+        if (parseError.error != QJsonParseError::NoError || !doc.isObject())
+        {
+            respondError(s, 400, "Bad JSON");
+            return;
+        }
+        const QJsonObject o = doc.object();
+        const QString title = o.value(QStringLiteral("title")).toString().left(200);
+        const QString text = o.value(QStringLiteral("text")).toString().left(40000);
+        if (req.path == QLatin1String("/api/song_preview"))
+        {
+            respondJson(s, 200, m_sp->remoteSongPreview(title, text));
+            return;
+        }
+        QString book;
+        const int id = m_sp->remoteAddSong(title, text, &book);
+        if (id <= 0)
+        {
+            respondError(s, 400, "No song text");
+            return;
+        }
+        QJsonObject res;
+        res.insert(QStringLiteral("ok"), true);
+        res.insert(QStringLiteral("id"), id);
+        res.insert(QStringLiteral("book"), book);
+        respondJson(s, 200, res);
+        return;
+    }
+
     if (isPost && req.path == QLatin1String("/api/cmd"))
     {
         QJsonParseError parseError;
@@ -683,6 +727,13 @@ void RemoteServer::handleCommand(QTcpSocket *s, const QString &ip, const QJsonOb
         const int index = o.value(QStringLiteral("index")).toInt(0);
         ok = m_sp->remoteShowSlideShow(id, index);
         note = QStringLiteral("slide show id %1, slide %2").arg(id).arg(index + 1);
+    }
+    else if (cmd == QLatin1String("announce"))
+    {
+        const int id = o.value(QStringLiteral("id")).toInt(-1);
+        const int slide = o.value(QStringLiteral("slide")).toInt(0);
+        ok = m_sp->remoteShowAnnouncement(id, slide);
+        note = QStringLiteral("announcement id %1, slide %2").arg(id).arg(slide + 1);
     }
     else if (cmd == QLatin1String("goto"))
     {
@@ -923,6 +974,43 @@ QJsonObject RemoteServer::listSongbooks()
     return out;
 }
 
+
+// ---------------------------------------------------------------------------
+// QR code with the address of the web remote
+// ---------------------------------------------------------------------------
+
+// The address a tablet most likely reaches: a home/church network address first.
+QString RemoteServer::bestUrl(int port) const
+{
+    const QStringList list = urls(port);
+    for (const QString &prefix : { QStringLiteral("http://192.168."), QStringLiteral("http://10."), QStringLiteral("http://172.") })
+    {
+        for (const QString &u : list)
+        {
+            if (u.startsWith(prefix))
+                return u;
+        }
+    }
+    return list.isEmpty() ? QString() : list.first();
+}
+
+QPixmap remoteQrPixmap(const QString &text, int size)
+{
+    if (text.isEmpty())
+        return QPixmap();
+    const qrcodegen::QrCode qr = qrcodegen::QrCode::encodeText(text.toUtf8().constData(), qrcodegen::QrCode::Ecc::MEDIUM);
+    const int border = 3;
+    const int n = qr.getSize() + 2 * border;
+    QImage img(n, n, QImage::Format_RGB32);
+    img.fill(Qt::white);
+    for (int y = 0; y < qr.getSize(); ++y)
+        for (int x = 0; x < qr.getSize(); ++x)
+            if (qr.getModule(x, y))
+                img.setPixel(x + border, y + border, qRgb(0, 0, 0));
+    const int scale = qMax(1, size / n);
+    return QPixmap::fromImage(img.scaled(n * scale, n * scale, Qt::IgnoreAspectRatio, Qt::FastTransformation));
+}
+
 // ---------------------------------------------------------------------------
 // RemoteDialog
 // ---------------------------------------------------------------------------
@@ -974,6 +1062,8 @@ RemoteDialog::RemoteDialog(RemoteServer *server, const QString &lang, QWidget *p
                                                  "Відкрийте на планшеті одну з цих адрес:"), this);
     addressTitle->setWordWrap(true);
 
+    m_qr = new QLabel(this);
+    m_qr->setAlignment(Qt::AlignCenter);
     m_urls = new QLabel(this);
     m_urls->setTextInteractionFlags(Qt::TextSelectableByMouse);
     m_urls->setWordWrap(true);
@@ -1005,6 +1095,7 @@ RemoteDialog::RemoteDialog(RemoteServer *server, const QString &lang, QWidget *p
     layout->addSpacing(8);
     layout->addWidget(addressTitle);
     layout->addWidget(m_urls);
+    layout->addWidget(m_qr);
     layout->addSpacing(8);
     layout->addWidget(help);
     layout->addWidget(buttons);
@@ -1017,6 +1108,8 @@ void RemoteDialog::refreshUrls()
 {
     const QStringList list = m_server->urls(m_port->value());
     m_urls->setText(list.isEmpty() ? QStringLiteral("-") : list.join(QLatin1Char('\n')));
+    // Pointing the tablet's camera at the code opens the remote (the PIN is still asked).
+    m_qr->setPixmap(remoteQrPixmap(m_server->bestUrl(m_port->value()), 220));
 }
 
 void RemoteDialog::newPin()

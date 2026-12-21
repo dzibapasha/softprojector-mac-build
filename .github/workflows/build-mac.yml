@@ -7,6 +7,8 @@ on:
 
 jobs:
   build:
+    permissions:
+      contents: write     # to publish the build as a GitHub Release (used by "Check for updates")
     runs-on: macos-15-intel   # очередь на Mac с Apple Silicon переполнена; программа собирается сразу для Intel и Apple Silicon
     steps:
       - uses: actions/checkout@v4
@@ -30,6 +32,9 @@ jobs:
       - name: Build
         working-directory: src
         run: |
+          # the build number and the repository the program asks for updates
+          printf '#pragma once\n#define SP_BUILD_NUMBER %s\n#define SP_UPDATE_REPO "%s"\n' "${{ github.run_number }}" "${{ github.repository }}" > headers/buildinfo.h
+          cat headers/buildinfo.h
           set -o pipefail; qmake softProjector.pro CONFIG+=release QMAKE_APPLE_DEVICE_ARCHS="x86_64 arm64"
           make -j4 2>&1 | tee ../build.log
 
@@ -41,6 +46,7 @@ jobs:
           # shows in the log that the icon and the app description made it into the bundle
           plutil -p "$APP/Contents/Info.plist"
           ls "$APP/Contents/Resources" | grep -i icns
+          ls "$APP/Contents/PlugIns/tls" || echo "WARNING: no TLS plugins (updates need HTTPS)"
           # переводы программа ищет рядом с исполняемым файлом
           mkdir -p "$APP/Contents/MacOS/translations"
           cp translations/*.qm "$APP/Contents/MacOS/translations/"
@@ -82,6 +88,27 @@ jobs:
           python3 tools/remote_smoke_test.py http://127.0.0.1:8765 123456 2>&1 | tee smoke-result.log
           kill $APP_PID || true
 
+      # Every build from main becomes a GitHub Release; the program's "Check for updates" installs it.
+      - name: Publish release
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp SoftProjector-mac-arm64.zip SoftProjector-mac.zip
+          gh release create "build-${{ github.run_number }}" SoftProjector-mac.zip \
+            --repo "${{ github.repository }}" --target "${{ github.sha }}" --latest \
+            --title "SoftProjector NEW, build ${{ github.run_number }}" \
+            --notes "$(git log -1 --pretty=%s)"
+
+      # The real program asks GitHub for the newest release, the same way "Check for updates" does.
+      - name: Update check test
+        if: github.ref == 'refs/heads/main'
+        continue-on-error: true
+        timeout-minutes: 3
+        run: |
+          export QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software SOFTPROJECTOR_UPDATE_TEST=1
+          "/tmp/smoke/SoftProjector.app/Contents/MacOS/SoftProjector" 2>&1 | grep "UPDATE CHECK" | tee update-check.log
+
       - name: Upload smoke test report
         if: always()
         uses: actions/upload-artifact@v4
@@ -91,6 +118,7 @@ jobs:
             smoke-result.log
             smoke-app.log
             smoke-app-first.log
+            update-check.log
             pdf-test.log
           if-no-files-found: ignore
 

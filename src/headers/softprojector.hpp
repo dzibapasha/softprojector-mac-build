@@ -115,6 +115,11 @@ public:
     QByteArray remoteSlideThumb(int showId, int index);
     bool remoteShowSlideShow(int showId, int index);
     bool remoteGoto(int index);
+    QJsonObject remoteAnnouncements();
+    bool remoteShowAnnouncement(int id, int slide);
+    QJsonObject remoteSongPreview(const QString &title, const QString &text);
+    int remoteAddSong(const QString &title, const QString &text, QString *bookName);
+    void remoteShowQrCode();
 
 public slots:
     void updateSetting(GeneralSettings &g,Theme &t, SlideShowSettings &ssets,
@@ -183,6 +188,11 @@ private:
     QMenu *remoteMenu = nullptr;
     QAction *remoteSettingsAction = nullptr;
     QAction *remoteLockAction = nullptr;
+    QAction *remoteQrAction = nullptr;
+    QAction *updateAction = nullptr;
+    class SpUpdater *updater = nullptr;
+    void setupUpdater();
+    void retranslateUpdater();
     QLabel *remoteStatusLabel = nullptr;
 
 private slots:

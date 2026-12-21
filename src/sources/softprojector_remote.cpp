@@ -16,6 +16,9 @@
 
 #include <QAction>
 #include <QDir>
+#include <QVBoxLayout>
+#include <QDialogButtonBox>
+#include <QDialog>
 #include <QFileDialog>
 #include <QMessageBox>
 #include <QShortcut>
@@ -26,6 +29,7 @@
 #include <QMenuBar>
 #include <QSqlQuery>
 #include <QStatusBar>
+#include <QRegularExpression>
 
 // ---------------------------------------------------------------------------
 // helpers
@@ -118,6 +122,7 @@ QJsonObject SoftProjector::remoteState()
     live.insert(QStringLiteral("type"), type);
     live.insert(QStringLiteral("title"), type == QLatin1String("none") ? QString() : ui->labelShow->text());
     live.insert(QStringLiteral("songId"), type == QLatin1String("song") ? current_song.songID : 0);
+    live.insert(QStringLiteral("announceId"), type == QLatin1String("announce") ? currentAnnounce.idNum : 0);
     live.insert(QStringLiteral("count"), hasList ? count : 0);
     live.insert(QStringLiteral("current"), hasList ? ui->listShow->currentRow() : -1);
     // The "Show" button of the program is disabled exactly while text is visible on the projector.
@@ -318,6 +323,323 @@ bool SoftProjector::remoteScheduleAddBible(const QString &book, int chapter, int
     return true;
 }
 
+// ---------------------------------------------------------------------------
+// announcements
+// ---------------------------------------------------------------------------
+
+QJsonObject SoftProjector::remoteAnnouncements()
+{
+    QJsonArray list;
+    QSqlQuery q;
+    QList<int> ids;
+    if (q.exec(QStringLiteral("SELECT id FROM Announcements")))
+    {
+        while (q.next())
+            ids << q.value(0).toInt();
+    }
+    for (int id : std::as_const(ids))
+    {
+        Announcement a(id);
+        a.readData();
+        const QStringList slides = a.getAnnounceList();
+        if (a.title.trimmed().isEmpty() && slides.isEmpty())
+            continue;
+        QJsonObject o;
+        o.insert(QStringLiteral("id"), id);
+        o.insert(QStringLiteral("title"), a.title.trimmed());
+        QJsonArray sl;
+        for (const QString &t : slides)
+            sl.append(t);
+        o.insert(QStringLiteral("slides"), sl);
+        list.append(o);
+    }
+    QJsonObject out;
+    out.insert(QStringLiteral("ok"), true);
+    out.insert(QStringLiteral("announcements"), list);
+    return out;
+}
+
+bool SoftProjector::remoteShowAnnouncement(int id, int slide)
+{
+    if (id <= 0)
+        return false;
+    Announcement a(id);
+    a.readData();
+    const int count = a.getAnnounceList().count();
+    if (count == 0)
+        return false;
+    if (slide < 0)
+        slide = 0;
+    if (slide >= count)
+        slide = count - 1;
+
+    if (pType == ANNOUCEMENT && ui->listShow->count() == count && currentAnnounce.idNum == id)
+        remoteGoToSlide(slide);       // already on the screen: just move to the slide
+    else
+        setAnnounceText(a, slide);    // the same path as "Show" in the announcements tab
+    return true;
+}
+
+// ---------------------------------------------------------------------------
+// songs added from the tablet
+// ---------------------------------------------------------------------------
+
+// Turns lyrics copied from a web page into SoftProjector's song text:
+// one block per verse, each block starting with its title line ("Куплет 1", "Припев").
+// Blocks are separated by empty lines. A block that repeats is the chorus: it is kept once,
+// because SoftProjector repeats the chorus after every verse by itself.
+static QStringList formatPastedSong(QString text, const QString &lang, QString *detectedTitle = nullptr)
+{
+    const QString verseWord = lang == QLatin1String("en") ? QStringLiteral("Verse") : QStringLiteral("Куплет");
+    const QString chorusWord = lang == QLatin1String("en") ? QStringLiteral("Chorus")
+                             : lang == QLatin1String("ua") ? QStringLiteral("Приспів") : QStringLiteral("Припев");
+
+    text.replace(QStringLiteral("\r\n"), QStringLiteral("\n"));
+    text.replace(QLatin1Char('\r'), QLatin1Char('\n'));
+    text.replace(QChar(0x00A0), QLatin1Char(' '));
+    text.replace(QChar(0x2028), QLatin1Char('\n'));
+
+    // split into blocks at empty lines
+    QList<QStringList> blocks;
+    QStringList cur;
+    const QStringList lines = text.split(QLatin1Char('\n'));
+    for (QString line : lines)
+    {
+        line = line.trimmed();
+        if (line.isEmpty())
+        {
+            if (!cur.isEmpty())
+                blocks << cur;
+            cur.clear();
+            continue;
+        }
+        cur << line;
+    }
+    if (!cur.isEmpty())
+        blocks << cur;
+
+    // Text without empty lines: cut it into blocks of 4 lines, unless title lines show the parts.
+    if (blocks.size() == 1 && blocks.first().size() > 8)
+    {
+        const QStringList all = blocks.first();
+        blocks.clear();
+        QStringList part;
+        for (const QString &l : all)
+        {
+            const bool isTitle = isStanzaTitle(l) || l.contains(QRegularExpression(QStringLiteral("^(припев|приспів|chorus)[:.]?$"), QRegularExpression::CaseInsensitiveOption));
+            if ((isTitle && !part.isEmpty()) || (!isTitle && part.size() >= 4 && !isStanzaTitle(part.first())))
+            {
+                blocks << part;
+                part.clear();
+            }
+            part << l;
+        }
+        if (!part.isEmpty())
+            blocks << part;
+    }
+
+    // A single short line before the first verse is the song's name (web pages start with it).
+    if (blocks.size() >= 2 && blocks.first().size() == 1 && blocks.first().first().length() <= 80
+        && !isStanzaTitle(blocks.first().first())
+        && !blocks.first().first().contains(QRegularExpression(QStringLiteral("^(\\d{1,2}\\s*[.)]|припев|приспів|chorus)"), QRegularExpression::CaseInsensitiveOption)))
+    {
+        if (detectedTitle)
+            *detectedTitle = blocks.first().first();
+        blocks.removeFirst();
+    }
+
+    static const QRegularExpression chorusRe(QStringLiteral("^(припев|приспів|chorus|refrain)\\s*[:.]?\\s*(.*)$"),
+                                            QRegularExpression::CaseInsensitiveOption);
+    static const QRegularExpression verseRe(QStringLiteral("^(куплет|verse)\\s*(\\d*)\\s*[:.]?\\s*(.*)$"),
+                                           QRegularExpression::CaseInsensitiveOption);
+    static const QRegularExpression numRe(QStringLiteral("^(\\d{1,2})\\s*[.)]\\s+(.+)$"));
+
+    struct Part { bool chorus; QStringList lines; };
+    QList<Part> parts;
+    for (QStringList b : std::as_const(blocks))
+    {
+        Part p{ false, QStringList() };
+        QRegularExpressionMatch m = chorusRe.match(b.first());
+        if (m.hasMatch())
+        {
+            p.chorus = true;
+            b.removeFirst();
+            if (!m.captured(2).isEmpty())
+                b.prepend(m.captured(2));
+        }
+        else if ((m = verseRe.match(b.first())).hasMatch())
+        {
+            b.removeFirst();
+            if (!m.captured(3).isEmpty())
+                b.prepend(m.captured(3));
+        }
+        else if ((m = numRe.match(b.first())).hasMatch())
+        {
+            b[0] = m.captured(2);    // "1. Words" -> "Words"
+        }
+        else if (isStanzaTitle(b.first()))
+        {
+            b.removeFirst();         // other titles ("Слайд", "Вставка") become verses
+        }
+        p.lines = b;
+        if (p.lines.isEmpty())
+        {
+            // a lone "Припев" line means "sing the chorus again": nothing to add
+            continue;
+        }
+        parts << p;
+    }
+
+    // a block that appears twice is the chorus
+    for (int i = 0; i < parts.size(); ++i)
+    {
+        for (int j = i + 1; j < parts.size(); ++j)
+        {
+            if (parts.at(j).lines == parts.at(i).lines)
+            {
+                parts[i].chorus = true;
+                parts.removeAt(j);
+                --j;
+            }
+        }
+    }
+
+    QStringList out;
+    int verseNo = 0;
+    bool chorusDone = false;
+    for (const Part &p : std::as_const(parts))
+    {
+        if (p.chorus)
+        {
+            if (chorusDone)
+                continue;    // only one chorus: the program repeats it
+            chorusDone = true;
+            out << chorusWord + QLatin1Char('\n') + p.lines.join(QLatin1Char('\n'));
+        }
+        else
+        {
+            ++verseNo;
+            out << verseWord + QLatin1Char(' ') + QString::number(verseNo) + QLatin1Char('\n') + p.lines.join(QLatin1Char('\n'));
+        }
+    }
+    return out;
+}
+
+static QString pastedSongTitle(const QString &title, const QStringList &blocks, const QString &detected)
+{
+    QString t = title.simplified();
+    if (t.isEmpty())
+        t = detected.simplified();
+    if (t.isEmpty() && !blocks.isEmpty())
+    {
+        const QStringList l = blocks.first().split(QLatin1Char('\n'));
+        if (l.size() > 1)
+            t = l.at(1).simplified();
+    }
+    t.remove(QRegularExpression(QStringLiteral("[,.;:!?]+$")));
+    if (t.length() > 120)
+        t = t.left(120);
+    return t;
+}
+
+QJsonObject SoftProjector::remoteSongPreview(const QString &title, const QString &text)
+{
+    QString detected;
+    const QStringList blocks = formatPastedSong(text, remoteLang(), &detected);
+    QJsonArray verses;
+    for (const QString &b : blocks)
+    {
+        QStringList l = b.split(QLatin1Char('\n'));
+        QJsonObject v;
+        v.insert(QStringLiteral("label"), l.takeFirst());
+        v.insert(QStringLiteral("text"), l.join(QLatin1Char('\n')));
+        verses.append(v);
+    }
+    QJsonObject out;
+    out.insert(QStringLiteral("ok"), true);
+    out.insert(QStringLiteral("title"), pastedSongTitle(title, blocks, detected));
+    out.insert(QStringLiteral("verses"), verses);
+    return out;
+}
+
+int SoftProjector::remoteAddSong(const QString &title, const QString &text, QString *bookName)
+{
+    const QString lang = remoteLang();
+    QString detected;
+    const QStringList blocks = formatPastedSong(text, lang, &detected);
+    if (blocks.isEmpty())
+        return 0;
+    const QString songTitle = pastedSongTitle(title, blocks, detected);
+    if (songTitle.isEmpty())
+        return 0;
+
+    // All songs from the tablet go to one songbook; the operator sorts them later.
+    const QString book = remoteText(lang, "New songs", "Новые песни", "Нові пісні");
+    if (bookName)
+        *bookName = book;
+    QString bookId;
+    bool newBook = false;
+    {
+        QSqlQuery q;
+        q.prepare(QStringLiteral("SELECT id FROM Songbooks WHERE name = ?"));
+        q.addBindValue(book);
+        if (q.exec() && q.next())
+            bookId = q.value(0).toString();
+    }
+    if (bookId.isEmpty())
+    {
+        QSqlQuery q;
+        q.prepare(QStringLiteral("INSERT INTO Songbooks (name, info) VALUES (?, ?)"));
+        q.addBindValue(book);
+        q.addBindValue(remoteText(lang, "Songs added from the tablet. Move them to the right songbook later.",
+                                  "Песни, добавленные с планшета. Позже перенесите их в нужный сборник.",
+                                  "Пісні, додані з планшета. Пізніше перенесіть їх до потрібного збірника."));
+        if (!q.exec())
+            return 0;
+        bookId = q.lastInsertId().toString();
+        newBook = true;
+    }
+
+    int number = 1;
+    {
+        QSqlQuery q;
+        q.prepare(QStringLiteral("SELECT MAX(number) FROM Songs WHERE songbook_id = ?"));
+        q.addBindValue(bookId);
+        if (q.exec() && q.next())
+            number = q.value(0).toInt() + 1;
+    }
+
+    Song song;
+    song.songbook_id = bookId;
+    song.songbook_name = book;
+    song.number = number;
+    song.title = songTitle;
+    song.songText = blocks.join(QLatin1Char('\n'));
+    song.saveNew();
+
+    int id = 0;
+    {
+        QSqlQuery q;
+        q.prepare(QStringLiteral("SELECT MAX(id) FROM Songs WHERE songbook_id = ? AND number = ?"));
+        q.addBindValue(bookId);
+        q.addBindValue(number);
+        if (q.exec() && q.next())
+            id = q.value(0).toInt();
+    }
+    if (id <= 0)
+        return 0;
+
+    SongDatabase db;
+    Song saved = db.getSong(id);
+    saved.songbook_name = book;
+    songWidget->remoteAddSong(saved, newBook);
+    statusBar()->showMessage(remoteText(lang, "Song added from the tablet: %1 (songbook \"%2\")",
+                                        "С планшета добавлена песня: %1 (сборник «%2»)",
+                                        "З планшета додано пісню: %1 (збірник «%2»)").arg(songTitle, book), 15000);
+    return id;
+}
+
+
 QJsonObject SoftProjector::remoteSlideShows()
 {
     QJsonObject o;
@@ -469,6 +791,10 @@ void SoftProjector::setupRemote()
         updateRemoteStatus();
     });
 
+    remoteQrAction = remoteMenu->addAction(QString());
+    remoteQrAction->setMenuRole(QAction::NoRole);
+    connect(remoteQrAction, &QAction::triggered, this, &SoftProjector::remoteShowQrCode);
+
     // The status bar is only shown while the web remote is switched on.
     remoteStatusLabel = new QLabel(this);
     statusBar()->addPermanentWidget(remoteStatusLabel);
@@ -480,7 +806,48 @@ void SoftProjector::setupRemote()
     });
 
     setupPresentations();
+    setupUpdater();
     retranslateRemote();
+}
+
+// A big QR code: the tablet's camera opens the remote, the PIN is asked as usual.
+void SoftProjector::remoteShowQrCode()
+{
+    const QString lang = remoteLang();
+    if (!remoteServer->isEnabled())
+    {
+        QMessageBox::information(this, remoteQrAction->text(),
+            remoteText(lang, "Switch on the web remote first: Web remote > Web remote settings.",
+                       "Сначала включите веб-пульт: «Веб-пульт» > «Настройки веб-пульта».",
+                       "Спочатку увімкніть веб-пульт: «Веб-пульт» > «Налаштування веб-пульта»."));
+        return;
+    }
+    const QString url = remoteServer->bestUrl(remoteServer->port());
+    QDialog dialog(this);
+    dialog.setWindowTitle(remoteText(lang, "Connect a tablet", "Подключение планшета", "Підключення планшета"));
+    QVBoxLayout *layout = new QVBoxLayout(&dialog);
+    QLabel *hint = new QLabel(remoteText(lang,
+        "Open the camera on the tablet or phone and point it at the code. The PIN is asked after that.",
+        "Откройте камеру на планшете или телефоне и наведите её на код. После этого спросят PIN-код.",
+        "Відкрийте камеру на планшеті чи телефоні й наведіть її на код. Після цього запитають PIN-код."), &dialog);
+    hint->setWordWrap(true);
+    hint->setAlignment(Qt::AlignCenter);
+    QLabel *code = new QLabel(&dialog);
+    code->setPixmap(remoteQrPixmap(url, 360));
+    code->setAlignment(Qt::AlignCenter);
+    QLabel *address = new QLabel(url, &dialog);
+    address->setAlignment(Qt::AlignCenter);
+    address->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    QFont f = address->font();
+    f.setPointSize(f.pointSize() + 4);
+    address->setFont(f);
+    QDialogButtonBox *buttons = new QDialogButtonBox(QDialogButtonBox::Close, &dialog);
+    connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+    layout->addWidget(hint);
+    layout->addWidget(code);
+    layout->addWidget(address);
+    layout->addWidget(buttons);
+    dialog.exec();
 }
 
 void SoftProjector::setupPresentations()
@@ -571,6 +938,10 @@ void SoftProjector::retranslateRemote()
     remoteSettingsAction->setText(remoteText(lang, "Web remote settings...",
                                              "Настройки веб-пульта...",
                                              "Налаштування веб-пульта..."));
+    remoteQrAction->setText(remoteText(lang, "QR code for connecting a tablet...",
+                                       "QR-код для подключения планшета...",
+                                       "QR-код для підключення планшета..."));
+    retranslateUpdater();
     remoteLockAction->setText(remoteText(lang, "Lock tablets (view only)",
                                          "Заблокировать планшеты (только просмотр)",
                                          "Заблокувати планшети (лише перегляд)"));
