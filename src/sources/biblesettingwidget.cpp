@@ -18,6 +18,7 @@
 ***************************************************************************/
 
 #include "../headers/biblesettingwidget.hpp"
+#include "../headers/spdirs.hpp"
 #include "ui_biblesettingwidget.h"
 
 // Qt 6 crashes on removeAt() with an index outside the list (Qt 5 ignored it).
@@ -913,7 +914,8 @@ void BibleSettingWidget::on_checkBoxUseShadow4_stateChanged(int arg1)
 void BibleSettingWidget::on_buttonBrowseBackground_clicked()
 {
     QString filename = QFileDialog::getOpenFileName(this, tr("Select a image for Bible wallpaper"),
-                                                    ".", tr("Images(%1)").arg(getSupportedImageFormats()));
+                                                    spLastDir(), tr("Images(%1)").arg(getSupportedImageFormats()));
+    spRememberDir(filename);
     if(!filename.isNull())
     {
         QPixmap p(filename);
@@ -928,7 +930,8 @@ void BibleSettingWidget::on_buttonBrowseBackground_clicked()
 void BibleSettingWidget::on_buttonBrowseBackground2_clicked()
 {
     QString filename = QFileDialog::getOpenFileName(this, tr("Select a image for Bible wallpaper"),
-                                                    ".", tr("Images(%1)").arg(getSupportedImageFormats()));
+                                                    spLastDir(), tr("Images(%1)").arg(getSupportedImageFormats()));
+    spRememberDir(filename);
     if(!filename.isNull())
     {
         QPixmap p(filename);
@@ -943,7 +946,8 @@ void BibleSettingWidget::on_buttonBrowseBackground2_clicked()
 void BibleSettingWidget::on_buttonBrowseBackground3_clicked()
 {
     QString filename = QFileDialog::getOpenFileName(this, tr("Select a image for Bible wallpaper"),
-                                                    ".", tr("Images(%1)").arg(getSupportedImageFormats()));
+                                                    spLastDir(), tr("Images(%1)").arg(getSupportedImageFormats()));
+    spRememberDir(filename);
     if(!filename.isNull())
     {
         QPixmap p(filename);
@@ -958,7 +962,8 @@ void BibleSettingWidget::on_buttonBrowseBackground3_clicked()
 void BibleSettingWidget::on_buttonBrowseBackground4_clicked()
 {
     QString filename = QFileDialog::getOpenFileName(this, tr("Select a image for Bible wallpaper"),
-                                                    ".", tr("Images(%1)").arg(getSupportedImageFormats()));
+                                                    spLastDir(), tr("Images(%1)").arg(getSupportedImageFormats()));
+    spRememberDir(filename);
     if(!filename.isNull())
     {
         QPixmap p(filename);

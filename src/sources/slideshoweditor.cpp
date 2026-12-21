@@ -18,6 +18,7 @@
 ***************************************************************************/
 
 #include "../headers/slideshoweditor.hpp"
+#include "../headers/spdirs.hpp"
 #include "ui_slideshoweditor.h"
 
 SlideShowEditor::SlideShowEditor(QWidget *parent) :
@@ -74,8 +75,9 @@ void SlideShowEditor::updateButtonState()
 
 void SlideShowEditor::on_pushButtonAddImages_clicked()
 {
-    QStringList imageFilePaths = QFileDialog::getOpenFileNames(this,tr("Select Images to Open"),".",
+    QStringList imageFilePaths = QFileDialog::getOpenFileNames(this,tr("Select Images to Open"),spLastDir(),
                                                                tr("Images(%1)").arg(getSupportedImageFormats()));
+    spRememberDir(imageFilePaths);
     if(imageFilePaths.count()>0)
     {
         this->setCursor(Qt::WaitCursor);

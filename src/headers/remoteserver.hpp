@@ -97,6 +97,7 @@ private:
         QString title;
         QString titleN;   // normalized title, for searching
         QString textN;    // normalized lyrics, for searching
+        QStringList startsN; // normalized first line of every verse and chorus
     };
 
     struct FailInfo
@@ -117,7 +118,7 @@ private:
     void markSeen(const QString &ip);
 
     QJsonObject buildState();
-    QJsonObject searchSongs(const QString &query, int bookId = 0);
+    QJsonObject searchSongs(const QString &query, int bookId = 0, bool startsWith = false);
     QJsonObject listSongbooks();
     void ensureIndex();
 

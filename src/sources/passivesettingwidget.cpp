@@ -18,6 +18,7 @@
 ***************************************************************************/
 
 #include "../headers/passivesettingwidget.hpp"
+#include "../headers/spdirs.hpp"
 #include "ui_passivesettingwidget.h"
 
 PassiveSettingWidget::PassiveSettingWidget(QWidget *parent) :
@@ -121,7 +122,8 @@ void PassiveSettingWidget::setDispScreen4Visible(bool visible)
 void PassiveSettingWidget::on_buttonBrowseBackgound_clicked()
 {
     QString filename = QFileDialog::getOpenFileName(this, tr("Select a image for passive wallpaper"),
-                                                    ".", tr("Images(%1)").arg(getSupportedImageFormats()));
+                                                    spLastDir(), tr("Images(%1)").arg(getSupportedImageFormats()));
+    spRememberDir(filename);
     if(!filename.isNull())
     {
         QPixmap p(filename);
@@ -151,7 +153,8 @@ void PassiveSettingWidget::on_groupBoxDisp4Sets_toggled(bool arg1)
 void PassiveSettingWidget::on_buttonBrowseBackgound2_clicked()
 {
     QString filename = QFileDialog::getOpenFileName(this, tr("Select a image for passive wallpaper"),
-                                                    ".", tr("Images(%1)").arg(getSupportedImageFormats()));
+                                                    spLastDir(), tr("Images(%1)").arg(getSupportedImageFormats()));
+    spRememberDir(filename);
     if(!filename.isNull())
     {
         QPixmap p(filename);
@@ -166,7 +169,8 @@ void PassiveSettingWidget::on_buttonBrowseBackgound2_clicked()
 void PassiveSettingWidget::on_buttonBrowseBackgound3_clicked()
 {
     QString filename = QFileDialog::getOpenFileName(this, tr("Select a image for passive wallpaper"),
-                                                    ".", tr("Images(%1)").arg(getSupportedImageFormats()));
+                                                    spLastDir(), tr("Images(%1)").arg(getSupportedImageFormats()));
+    spRememberDir(filename);
     if(!filename.isNull())
     {
         QPixmap p(filename);
@@ -181,7 +185,8 @@ void PassiveSettingWidget::on_buttonBrowseBackgound3_clicked()
 void PassiveSettingWidget::on_buttonBrowseBackgound4_clicked()
 {
     QString filename = QFileDialog::getOpenFileName(this, tr("Select a image for passive wallpaper"),
-                                                    ".", tr("Images(%1)").arg(getSupportedImageFormats()));
+                                                    spLastDir(), tr("Images(%1)").arg(getSupportedImageFormats()));
+    spRememberDir(filename);
     if(!filename.isNull())
     {
         QPixmap p(filename);

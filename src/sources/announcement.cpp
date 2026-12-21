@@ -306,7 +306,7 @@ bool AnnounceProxyModel::filterAcceptsRow(int sourceRow, const QModelIndex &sour
         return true;
 
     QRegularExpression rx;
-    rx.setPatternOptions(QRegularExpression::CaseInsensitiveOption);
+    rx.setPatternOptions(QRegularExpression::CaseInsensitiveOption | QRegularExpression::UseUnicodePropertiesOption);
     QString fs = filterString;
     fs.replace(" ","\\W");
     if(matchExact)

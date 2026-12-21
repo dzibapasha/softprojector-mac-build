@@ -18,6 +18,7 @@
 ***************************************************************************/
 
 #include "../headers/picturewidget.hpp"
+#include "../headers/spdirs.hpp"
 #include "ui_picturewidget.h"
 
 PictureWidget::PictureWidget(QWidget *parent) :
@@ -89,8 +90,9 @@ void PictureWidget::on_listWidgetSlides_doubleClicked(const QModelIndex &index)
 
 void PictureWidget::on_pushButtonAddImages_clicked()
 {
-    QStringList imageFilePaths = QFileDialog::getOpenFileNames(this,tr("Select Images to Open"),".",
+    QStringList imageFilePaths = QFileDialog::getOpenFileNames(this,tr("Select Images to Open"),spLastDir(),
                                                                tr("Images(%1)").arg(getSupportedImageFormats()));
+    spRememberDir(imageFilePaths);
 
     if(imageFilePaths.count()>0)
     {

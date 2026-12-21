@@ -16,6 +16,8 @@
 ***************************************************************************/
 
 #include "../headers/remoteserver.hpp"
+#include "../headers/songbookorder.hpp"
+#include "../headers/song.hpp"
 #include <QPixmap>
 #include <QImage>
 #include "../headers/qrcodegen.hpp"
@@ -90,11 +92,14 @@ static bool safeEqual(const QByteArray &a, const QByteArray &b)
 }
 
 // Lower case, and "ё" is treated as "е", so that people can type either.
+// Lower case, ё -> е, punctuation ignored: "Иисус, мой Спаситель!" matches "иисус мой спаситель".
 static QString normalizeForSearch(const QString &text)
 {
     QString r = text.toLower();
     r.replace(QChar(0x0451), QChar(0x0435));
-    return r;
+    static const QRegularExpression notWord(QStringLiteral("[^\\p{L}\\p{N}]+"));
+    r.replace(notWord, QStringLiteral(" "));
+    return r.simplified();
 }
 
 // ---------------------------------------------------------------------------
@@ -489,8 +494,30 @@ void RemoteServer::handleRequest(QTcpSocket *s, const Request &req)
         }
         respond(s, 200, QByteArray("text/html; charset=utf-8"), m_page,
                 QByteArray("Content-Security-Policy: default-src 'none'; script-src 'unsafe-inline'; "
-                           "style-src 'unsafe-inline'; connect-src 'self'; img-src blob:; base-uri 'none'; form-action 'none'\r\n"
+                           "style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' blob:; manifest-src 'self'; "
+                           "base-uri 'none'; form-action 'none'\r\n"
                            "Referrer-Policy: no-referrer\r\n"));
+        return;
+    }
+
+    // Icons for "Add to Home Screen" and the web app description: public, no PIN needed.
+    if (isGet && (req.path == QLatin1String("/icon-180.png") || req.path == QLatin1String("/icon-192.png")
+                  || req.path == QLatin1String("/icon-512.png") || req.path == QLatin1String("/apple-touch-icon.png")
+                  || req.path == QLatin1String("/apple-touch-icon-precomposed.png")
+                  || req.path == QLatin1String("/manifest.webmanifest")))
+    {
+        QString name = req.path.mid(1);
+        if (name.startsWith(QLatin1String("apple-touch-icon")))
+            name = QStringLiteral("icon-180.png");
+        QFile f(QStringLiteral(":/remote/") + name);
+        if (!f.open(QIODevice::ReadOnly))
+        {
+            respondError(s, 404, "Not found");
+            return;
+        }
+        const QByteArray type = name.endsWith(QLatin1String(".png")) ? QByteArray("image/png")
+                                                                     : QByteArray("application/manifest+json");
+        respond(s, 200, type, f.readAll(), QByteArray("Cache-Control: public, max-age=86400\r\n"));
         return;
     }
 
@@ -540,7 +567,8 @@ void RemoteServer::handleRequest(QTcpSocket *s, const Request &req)
         if (q.length() > 100)
             q.truncate(100);
         const int book = req.query.queryItemValue(QStringLiteral("book")).toInt();
-        respondJson(s, 200, searchSongs(q, book));
+        const bool starts = req.query.queryItemValue(QStringLiteral("mode")) == QLatin1String("start");
+        respondJson(s, 200, searchSongs(q, book, starts));
         return;
     }
 
@@ -833,7 +861,26 @@ void RemoteServer::ensureIndex()
             e.number = sq.value(2).toInt();
             e.title = sq.value(3).toString();
             e.titleN = normalizeForSearch(e.title);
-            e.textN = normalizeForSearch(sq.value(4).toString());
+            const QString text = sq.value(4).toString();
+            e.textN = normalizeForSearch(text);
+            // first line of every verse and chorus, for "starts with" search
+            bool takeNext = true;
+            const QStringList lines = text.split(QLatin1Char('\n'));
+            for (const QString &line : lines)
+            {
+                if (line.trimmed().isEmpty())
+                    continue;
+                if (isStanzaTitle(line.trimmed()))
+                {
+                    takeNext = true;
+                    continue;
+                }
+                if (takeNext)
+                {
+                    e.startsN << normalizeForSearch(line);
+                    takeNext = false;
+                }
+            }
             m_index.append(e);
         }
     }
@@ -842,7 +889,7 @@ void RemoteServer::ensureIndex()
     m_indexBuiltAt = now;
 }
 
-QJsonObject RemoteServer::searchSongs(const QString &query, int bookId)
+QJsonObject RemoteServer::searchSongs(const QString &query, int bookId, bool startsWith)
 {
     QJsonObject out;
     out.insert(QStringLiteral("ok"), true);
@@ -884,6 +931,23 @@ QJsonObject RemoteServer::searchSongs(const QString &query, int bookId)
         else if (isNumber && e.number == wantedNumber)
         {
             score = 0; // exact song number
+        }
+        else if (startsWith)
+        {
+            // "Starts with": the title or the first line of a verse or chorus begins with the words typed
+            if (e.titleN.startsWith(qn))
+                score = 1;
+            else
+            {
+                for (const QString &l : e.startsN)
+                {
+                    if (l.startsWith(qn))
+                    {
+                        score = 2;
+                        break;
+                    }
+                }
+            }
         }
         else
         {
@@ -953,9 +1017,11 @@ QJsonObject RemoteServer::listSongbooks()
         names.insert(e.bookId, e.book);
     }
 
+    // the order chosen in Database management (Up / Down); the rest by id, as in the program
     QList<int> ids = counts.keys();
-    std::sort(ids.begin(), ids.end(), [&names](int a, int b) {
-        return QString::localeAwareCompare(names.value(a), names.value(b)) < 0;
+    const QStringList order = spSongbookOrder();
+    std::sort(ids.begin(), ids.end(), [&order](int a, int b) {
+        return spSongbookRank(QString::number(a), order, a) < spSongbookRank(QString::number(b), order, b);
     });
 
     QJsonArray books;

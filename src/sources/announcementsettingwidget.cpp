@@ -18,6 +18,7 @@
 ***************************************************************************/
 
 #include "../headers/announcementsettingwidget.hpp"
+#include "../headers/spdirs.hpp"
 #include "ui_announcementsettingwidget.h"
 
 AnnouncementSettingWidget::AnnouncementSettingWidget(QWidget *parent) :
@@ -235,7 +236,8 @@ void AnnouncementSettingWidget::on_checkBoxUseShadow4_stateChanged(int arg1)
 void AnnouncementSettingWidget::on_buttonBackground_clicked()
 {
     QString filename = QFileDialog::getOpenFileName(this, tr("Select a image for announcement wallpaper"),
-                                                    ".", tr("Images(%1)").arg(getSupportedImageFormats()));
+                                                    spLastDir(), tr("Images(%1)").arg(getSupportedImageFormats()));
+    spRememberDir(filename);
     if(!filename.isNull())
     {
         QPixmap p(filename);
@@ -250,7 +252,8 @@ void AnnouncementSettingWidget::on_buttonBackground_clicked()
 void AnnouncementSettingWidget::on_buttonBackground2_clicked()
 {
     QString filename = QFileDialog::getOpenFileName(this, tr("Select a image for announcement wallpaper"),
-                                                    ".", tr("Images(%1)").arg(getSupportedImageFormats()));
+                                                    spLastDir(), tr("Images(%1)").arg(getSupportedImageFormats()));
+    spRememberDir(filename);
     if(!filename.isNull())
     {
         QPixmap p(filename);
@@ -265,7 +268,8 @@ void AnnouncementSettingWidget::on_buttonBackground2_clicked()
 void AnnouncementSettingWidget::on_buttonBackground3_clicked()
 {
     QString filename = QFileDialog::getOpenFileName(this, tr("Select a image for announcement wallpaper"),
-                                                    ".", tr("Images(%1)").arg(getSupportedImageFormats()));
+                                                    spLastDir(), tr("Images(%1)").arg(getSupportedImageFormats()));
+    spRememberDir(filename);
     if(!filename.isNull())
     {
         QPixmap p(filename);
@@ -280,7 +284,8 @@ void AnnouncementSettingWidget::on_buttonBackground3_clicked()
 void AnnouncementSettingWidget::on_buttonBackground4_clicked()
 {
     QString filename = QFileDialog::getOpenFileName(this, tr("Select a image for announcement wallpaper"),
-                                                    ".", tr("Images(%1)").arg(getSupportedImageFormats()));
+                                                    spLastDir(), tr("Images(%1)").arg(getSupportedImageFormats()));
+    spRememberDir(filename);
     if(!filename.isNull())
     {
         QPixmap p(filename);

@@ -95,7 +95,9 @@ SOURCES += sources/main.cpp \
     sources/songwidget_remote.cpp \
     sources/qrcodegen.cpp \
     sources/updater.cpp \
-    sources/softprojector_update.cpp
+    sources/softprojector_update.cpp \
+    sources/songbookorder.cpp \
+    sources/managedatadialog_extra.cpp
 HEADERS += headers/softprojector.hpp \
     headers/songwidget.hpp \
     headers/biblewidget.hpp \
@@ -143,7 +145,9 @@ HEADERS += headers/softprojector.hpp \
     headers/pdfrender.hpp \
     headers/qrcodegen.hpp \
     headers/updater.hpp \
-    headers/buildinfo.h
+    headers/buildinfo.h \
+    headers/songbookorder.hpp \
+    headers/spdirs.hpp
 FORMS += ui/softprojector.ui \
     ui/songwidget.ui \
     ui/biblewidget.ui \

@@ -69,6 +69,15 @@ signals:
     void setMainArrowCursor();
 
 private:
+    // songbooks: Up / Down and "Export all" (managedatadialog_extra.cpp)
+    void setupSongbookExtras();
+    void retranslateSongbookExtras();
+    void moveSongbook(int delta);
+    void exportAllSongbooks();
+    class QPushButton *songbookUpButton = nullptr;
+    class QPushButton *songbookDownButton = nullptr;
+    class QPushButton *songbookExportAllButton = nullptr;
+
     QList<Bibles> bible_list;
     QList<Songbook> songbook_list;
     QList<ThemeInfo> themeList;
@@ -113,7 +122,7 @@ private slots:
     void exportBible(QString path, Bibles bible);
     void deleteSongbook(Songbook songbook);
     void importSongbook(QString path);
-    void exportSongbook(QString path);
+    void exportSongbook(QString path, int row = -1, bool quiet = false);
     void load_bibles();
     void toMultiLine(QString& mline);
     void toSingleLine(QString& sline);

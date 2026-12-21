@@ -18,6 +18,7 @@
 ***************************************************************************/
 
 #include "../headers/printpreviewdialog.hpp"
+#include "../headers/spdirs.hpp"
 #include "ui_printpreviewdialog.h"
 
 PrintPreviewDialog::PrintPreviewDialog(QWidget *parent) :
@@ -168,7 +169,8 @@ void PrintPreviewDialog::setSchedule(QString scheduleName, const QList<Schedule>
 
 void PrintPreviewDialog::on_pushButtonPDF_clicked()
 {
-    QString filepath = QFileDialog::getSaveFileName(this,tr("Save PDF as"),".","Portable Document Format(*.pdf)");
+    QString filepath = QFileDialog::getSaveFileName(this,tr("Save PDF as"),spLastDir(),"Portable Document Format(*.pdf)");
+    spRememberDir(filepath);
     if(filepath.isEmpty())
         return;
     printer->setOutputFormat(QPrinter::PdfFormat);

@@ -18,6 +18,7 @@
 ***************************************************************************/
 
 #include "../headers/editwidget.hpp"
+#include "../headers/spdirs.hpp"
 #include "ui_editwidget.h"
 #include "../headers/song.hpp"
 
@@ -539,7 +540,8 @@ void EditWidget::on_checkBoxUseBackground_toggled(bool checked)
 void EditWidget::on_toolButtonBrowseBackground_clicked()
 {
     QString filename = QFileDialog::getOpenFileName(this, tr("Select an image for the wallpaper"),
-                                                    ".", tr("Images(%1)").arg(getSupportedImageFormats()));
+                                                    spLastDir(), tr("Images(%1)").arg(getSupportedImageFormats()));
+    spRememberDir(filename);
 
     if( !filename.isNull() )
     {

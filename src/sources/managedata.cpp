@@ -18,6 +18,8 @@
 ***************************************************************************/
 
 #include "../headers/managedata.hpp"
+#include "../headers/songbookorder.hpp"
+#include <algorithm>
 
 ManageData::ManageData()
 {
@@ -281,6 +283,7 @@ QList<Songbook> Database::getSongbooks()
     Songbook songbook;
     QSqlQuery sq;
     sq.exec("SELECT id, name, info FROM Songbooks");
+    const QStringList order = spSongbookOrder();
     while (sq.next())
     {
         songbook.songbookId = sq.value(0).toString();
@@ -288,7 +291,18 @@ QList<Songbook> Database::getSongbooks()
         songbook.info = sq.value(2).toString();
         songbooki.append(songbook);
     }
-    return songbooki;
+    // the order chosen with Up / Down in Database management
+    QList<int> rank;
+    for (int i = 0; i < songbooki.size(); ++i)
+        rank << spSongbookRank(songbooki.at(i).songbookId, order, i);
+    QList<int> idx;
+    for (int i = 0; i < songbooki.size(); ++i)
+        idx << i;
+    std::stable_sort(idx.begin(), idx.end(), [&rank](int a, int b) { return rank.at(a) < rank.at(b); });
+    QList<Songbook> sorted;
+    for (int i : std::as_const(idx))
+        sorted << songbooki.at(i);
+    return sorted;
 }
 
 QList<Bibles> Database::getBibles()

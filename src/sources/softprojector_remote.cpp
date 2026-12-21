@@ -558,6 +558,7 @@ QJsonObject SoftProjector::remoteSongPreview(const QString &title, const QString
     QJsonObject out;
     out.insert(QStringLiteral("ok"), true);
     out.insert(QStringLiteral("title"), pastedSongTitle(title, blocks, detected));
+    out.insert(QStringLiteral("titleFound"), !detected.isEmpty());   // a separate title line was in the text
     out.insert(QStringLiteral("verses"), verses);
     return out;
 }

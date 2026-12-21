@@ -28,7 +28,7 @@
 QString clean(QString str)
 {
     //Removes all none alphanumeric characters from the string
-    str.replace(QRegularExpression("[\\W*]")," ");
+    str.replace(QRegularExpression("[\\W*]", QRegularExpression::UseUnicodePropertiesOption)," ");
     str = str.simplified();
     return str;
 }
@@ -622,7 +622,7 @@ bool SongProxyModel::filterAcceptsRow(int sourceRow,
         return true;
 
     // Process filtering
-    rx.setPatternOptions(QRegularExpression::CaseInsensitiveOption);
+    rx.setPatternOptions(QRegularExpression::CaseInsensitiveOption | QRegularExpression::UseUnicodePropertiesOption);
     s = filter_string;
     s.replace(" ","\\W*");
 

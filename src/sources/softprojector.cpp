@@ -18,6 +18,7 @@
 ***************************************************************************/
 
 #include <QWidget>
+#include "../headers/spdirs.hpp"
 #include "../headers/softprojector.hpp"
 #include "ui_softprojector.h"
 #include "../headers/aboutdialog.hpp"
@@ -2215,8 +2216,9 @@ void SoftProjector::on_actionOpenSchedule_triggered()
         }
     }
 
-    QString path = QFileDialog::getOpenFileName(this,tr("Open SoftProjector schedule:"),".",
+    QString path = QFileDialog::getOpenFileName(this,tr("Open SoftProjector schedule:"),spLastDir(),
                                                 tr("SoftProjector schedule file ") + "(*.spsc)");
+    spRememberDir(path);
     if(!path.isEmpty())
     {
         schedule_file_path = path;
@@ -2237,8 +2239,9 @@ void SoftProjector::on_actionSaveSchedule_triggered()
 
 void SoftProjector::on_actionSaveScheduleAs_triggered()
 {
-    QString path = QFileDialog::getSaveFileName(this,tr("Save SoftProjector schedule as:"),".",
+    QString path = QFileDialog::getSaveFileName(this,tr("Save SoftProjector schedule as:"),spLastDir(),
                                                 tr("SoftProjector schedule file ") + "(*.spsc)");
+    spRememberDir(path);
     if(!path.isEmpty())
     {
         if(path.endsWith(".spsc"))

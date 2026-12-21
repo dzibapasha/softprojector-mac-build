@@ -18,6 +18,7 @@
 ***************************************************************************/
 
 #include <QMediaMetaData>
+#include "../headers/spdirs.hpp"
 #include <QAudioOutput>
 
 #include "../headers/mediawidget.hpp"
@@ -339,11 +340,12 @@ void MediaWidget::on_pushButtonGoLive_clicked()
 
 void MediaWidget::addToLibrary()
 {
-    QStringList mfp = QFileDialog::getOpenFileNames(this,tr("Select Music/Video Files to Open"),".",
+    QStringList mfp = QFileDialog::getOpenFileNames(this,tr("Select Music/Video Files to Open"),spLastDir(),
                                                     tr("Media Files (%1);;Audio Files (%2);;Video Files (%3)")
                                                     .arg(audioExt + " " + videoExt) // media files
                                                     .arg(audioExt) // audio files
                                                     .arg(videoExt)); // video files
+    spRememberDir(mfp);
 
     if(mfp.count()>0)
         insertFiles(mfp);

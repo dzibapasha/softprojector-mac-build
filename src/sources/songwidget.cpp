@@ -18,6 +18,8 @@
 ***************************************************************************/
 
 #include <QDebug>
+#include "../headers/songbookorder.hpp"
+#include <algorithm>
 #include "../headers/songwidget.hpp"
 #include "ui_songwidget.h"
 
@@ -106,11 +108,23 @@ void SongWidget::loadSongbooks()
 {
     QSqlQuery sq;
     QStringList sbor;
+    songbookList.clear();
     sq.exec("SELECT id, name FROM Songbooks");
+    QList<QPair<QString, QString>> books;
     while (sq.next())
+        books << qMakePair(sq.value(0).toString(), sq.value(1).toString());
+    // the order chosen with Up / Down in Database management
+    const QStringList order = spSongbookOrder();
+    QList<int> idx;
+    for (int i = 0; i < books.size(); ++i)
+        idx << i;
+    std::stable_sort(idx.begin(), idx.end(), [&](int a, int b) {
+        return spSongbookRank(books.at(a).first, order, a) < spSongbookRank(books.at(b).first, order, b);
+    });
+    for (int i : std::as_const(idx))
     {
-        songbookList << sq.value(0).toString();
-        sbor << sq.value(1).toString();
+        songbookList << books.at(i).first;
+        sbor << books.at(i).second;
     }
     ui->songbook_menu->addItem(tr("All songbooks"));
     ui->songbook_menu->addItems(sbor);
@@ -564,7 +578,7 @@ void SongWidget::on_pushButtonSearch_clicked()
 
     // set filter
     QRegularExpression rx;
-    rx.setPatternOptions(QRegularExpression::CaseInsensitiveOption);
+    rx.setPatternOptions(QRegularExpression::CaseInsensitiveOption | QRegularExpression::UseUnicodePropertiesOption);
     search_text.replace(" ","\\W*");
     if(type == 1 )
         // Search whole word exsact phrase only
@@ -591,7 +605,7 @@ void SongWidget::on_pushButtonSearch_clicked()
             bool hasAll = false;
             for(int j(0);j<stl.count();++j)
             {
-                hasAll = allSongs.at(i).songText.contains(QRegularExpression("\\b"+stl.at(j)+"\\b",QRegularExpression::CaseInsensitiveOption));
+                hasAll = allSongs.at(i).songText.contains(QRegularExpression("\\b"+QRegularExpression::escape(stl.at(j))+"\\b",QRegularExpression::CaseInsensitiveOption | QRegularExpression::UseUnicodePropertiesOption));
                 if(!hasAll)
                     break;
             }

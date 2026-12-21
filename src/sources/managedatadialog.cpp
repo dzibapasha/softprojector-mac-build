@@ -18,6 +18,7 @@
 ***************************************************************************/
 
 #include "../headers/managedatadialog.hpp"
+#include "../headers/spdirs.hpp"
 #include "ui_managedatadialog.h"
 
 using namespace Qt::StringLiterals;
@@ -51,6 +52,7 @@ ManageDataDialog::ManageDataDialog(QWidget *parent) :
     ui->songbookTableView->verticalHeader()->hide();
     ui->songbookTableView->setColumnWidth(0, 195);
     ui->songbookTableView->setColumnWidth(1, 195);
+    setupSongbookExtras();
 
     // Set Theme Table
     loadThemes();
@@ -102,6 +104,7 @@ void ManageDataDialog::load_songbooks()
     songbook_list = db.getSongbooks();
     songbook_model->setSongbook(songbook_list);
     ui->songbookTableView->setModel(songbook_model);
+    retranslateSongbookExtras();
     updateSongbookButtons();
 }
 
@@ -215,8 +218,9 @@ void ManageDataDialog::updateThemeButtons()
 void ManageDataDialog::on_import_songbook_pushButton_clicked()
 {
     QString file_path = QFileDialog::getOpenFileName(this,
-                                                     tr("Select a songbook to import"), ".",
+                                                     tr("Select a songbook to import"), spLastDir(),
                                                      tr("SoftProjector songbook file ") + "(*.sps)");
+    spRememberDir(file_path);
 
     importType = "local";
     // if file_path exits or "Open" is clicked, then import a Songbook
@@ -679,8 +683,11 @@ void ManageDataDialog::importSongbook(QString path)
 
 void ManageDataDialog::on_export_songbook_pushButton_clicked()
 {
+    const int selRow = ui->songbookTableView->currentIndex().row();
+    const QString suggested = selRow >= 0 ? clean(songbook_model->getSongbook(selRow).title) + ".sps" : QString();
     QString file_path = QFileDialog::getSaveFileName(this,tr("Save the songbook as:"),
-                                                     ".",tr("SoftProjector songbook file (*.sps)"));
+                                                     spLastDir(suggested),tr("SoftProjector songbook file (*.sps)"));
+    spRememberDir(file_path);
     if(!file_path.isEmpty())
     {
         if(!file_path.endsWith(".sps"))
@@ -689,10 +696,11 @@ void ManageDataDialog::on_export_songbook_pushButton_clicked()
     }
 }
 
-void ManageDataDialog::exportSongbook(QString path)
+void ManageDataDialog::exportSongbook(QString path, int row, bool quiet)
 {
     setWaitCursor();
-    int row = ui->songbookTableView->currentIndex().row();
+    if (row < 0)
+        row = ui->songbookTableView->currentIndex().row();
     QString songbook_id = songbook_model->getSongbook(row).songbookId;
     QSqlQuery sq;
     QString title;
@@ -778,6 +786,8 @@ void ManageDataDialog::exportSongbook(QString path)
     QSqlDatabase::removeDatabase("sps");
 
     setArrowCursor();
+    if (quiet)
+        return;
 
     QMessageBox mb(this);
     mb.setWindowTitle(tr("Export complete"));
@@ -843,7 +853,8 @@ void ManageDataDialog::on_import_bible_pushButton_clicked()
 {
     QString file_path = QFileDialog::getOpenFileName(this,
                                                      tr("Select Bible file to import"),
-                                                     ".",tr("SoftProjector Bible file ") + "(*.spb)");
+                                                     spLastDir(),tr("SoftProjector Bible file ") + "(*.spb)");
+    spRememberDir(file_path);
 
     importType = "local";
     // if file_path exits or "Open" is clicked, then import Bible
@@ -1032,8 +1043,9 @@ void ManageDataDialog::on_export_bible_pushButton_clicked()
     Bibles bible = bible_model->getBible(row);
 
     QString file_path = QFileDialog::getSaveFileName(this,tr("Save exported Bible as:"),
-                                                     clean(bible.title),
+                                                     spLastDir(clean(bible.title)),
                                                      tr("SoftProjector Bible file ") + "(*.spb)");
+    spRememberDir(file_path);
     if(!file_path.isEmpty())
     {
         if(!file_path.endsWith(".spb"))
@@ -1337,8 +1349,9 @@ void ManageDataDialog::on_pushButtonThemeImport_clicked()
 {
     QString file_path = QFileDialog::getOpenFileName(this,
                                                      tr("Select a Theme to import"),
-                                                     ".",
+                                                     spLastDir(),
                                                      tr("SoftProjector Theme file ") + "(*.spt)");
+    spRememberDir(file_path);
     importType = "local";
 
     // if file_path exits or "Open" is clicked, then import a Songbook
@@ -1515,8 +1528,9 @@ void ManageDataDialog::on_pushButtonThemeExport_clicked()
     ThemeInfo tmInfo = themeModel->getTheme(row);
 
     QString file_path = QFileDialog::getSaveFileName(this,tr("Export Theme as:"),
-                                                     clean(tmInfo.name),
+                                                     spLastDir(clean(tmInfo.name)),
                                                      tr("SoftProjector Theme file ") + "(*.spt)");
+    spRememberDir(file_path);
     if(!file_path.isEmpty())
     {
         if(!file_path.endsWith(".spt"))
@@ -1528,7 +1542,8 @@ void ManageDataDialog::on_pushButtonThemeExport_clicked()
 void ManageDataDialog::on_pushButtonThemeExportAll_clicked()
 {
     QString file_path = QFileDialog::getSaveFileName(this,tr("Export all theme as:"),
-                                                     ".", tr("softProjector Theme file ") + "(*.spt)");
+                                                     spLastDir(), tr("softProjector Theme file ") + "(*.spt)");
+    spRememberDir(file_path);
     if(!file_path.isEmpty())
     {
         if(!file_path.endsWith(".spt"))

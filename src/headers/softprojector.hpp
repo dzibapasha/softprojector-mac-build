@@ -115,6 +115,7 @@ public:
     QByteArray remoteSlideThumb(int showId, int index);
     bool remoteShowSlideShow(int showId, int index);
     bool remoteGoto(int index);
+    QString remoteLang() const;   // "ru", "ua" or "en": the language of the program
     QJsonObject remoteAnnouncements();
     bool remoteShowAnnouncement(int id, int slide);
     QJsonObject remoteSongPreview(const QString &title, const QString &text);
@@ -175,7 +176,6 @@ private:
     // Web remote
     bool remoteShowSong(Song song, int verse);
     void remoteGoToSlide(int index);
-    QString remoteLang() const;
     void setupRemote();
     void retranslateRemote();
     void updateRemoteStatus();

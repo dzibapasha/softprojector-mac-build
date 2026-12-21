@@ -1,5 +1,9 @@
 <RCC>
     <qresource prefix="/remote">
         <file alias="index.html">remote/index.html</file>
+        <file alias="icon-180.png">remote/icon-180.png</file>
+        <file alias="icon-192.png">remote/icon-192.png</file>
+        <file alias="icon-512.png">remote/icon-512.png</file>
+        <file alias="manifest.webmanifest">remote/manifest.webmanifest</file>
     </qresource>
 </RCC>
