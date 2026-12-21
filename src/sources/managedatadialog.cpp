@@ -115,6 +115,7 @@ void ManageDataDialog::load_bibles()
     bible_list = db.getBibles();
     bible_model->setBible(bible_list);
     ui->bibleTableView->setModel(bible_model);
+    retranslateSongbookExtras();
     updateBibleButtons();
 }
 
@@ -217,14 +218,14 @@ void ManageDataDialog::updateThemeButtons()
 
 void ManageDataDialog::on_import_songbook_pushButton_clicked()
 {
-    QString file_path = QFileDialog::getOpenFileName(this,
+    // several songbooks can be chosen at once (Cmd-click or Cmd-A in the window)
+    const QStringList file_paths = QFileDialog::getOpenFileNames(this,
                                                      tr("Select a songbook to import"), spLastDir(),
                                                      tr("SoftProjector songbook file ") + "(*.sps)");
-    spRememberDir(file_path);
+    spRememberDir(file_paths);
 
     importType = "local";
-    // if file_path exits or "Open" is clicked, then import a Songbook
-    if( !file_path.isNull() )
+    for (const QString &file_path : file_paths)
         importSongbook(file_path);
 }
 

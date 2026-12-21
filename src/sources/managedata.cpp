@@ -324,7 +324,18 @@ QList<Bibles> Database::getBibles()
             bible.isRtoL = true;
         bibles.append(bible);
     }
-    return bibles;
+    // the order chosen with Up / Down in Database management
+    const QStringList order = spItemOrder(QStringLiteral("bibleOrder"));
+    QList<int> idx;
+    for (int i = 0; i < bibles.size(); ++i)
+        idx << i;
+    std::stable_sort(idx.begin(), idx.end(), [&](int a, int b) {
+        return spSongbookRank(bibles.at(a).bibleId, order, a) < spSongbookRank(bibles.at(b).bibleId, order, b);
+    });
+    QList<Bibles> sorted;
+    for (int i : std::as_const(idx))
+        sorted << bibles.at(i);
+    return sorted;
 }
 
 QList<ThemeInfo> Database::getThemes()

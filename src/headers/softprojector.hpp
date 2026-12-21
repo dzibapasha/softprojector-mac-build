@@ -189,6 +189,7 @@ private:
     QAction *remoteSettingsAction = nullptr;
     QAction *remoteLockAction = nullptr;
     QAction *remoteQrAction = nullptr;
+    QAction *remoteDevicesAction = nullptr;
     QAction *updateAction = nullptr;
     class SpUpdater *updater = nullptr;
     void setupUpdater();
@@ -213,6 +214,10 @@ private:
     void makeProblemReport();
     QAction *reportAction = nullptr;
 public:
+    bool remoteImportFiles(const QStringList &files, const QString &title, bool show,
+                           int *showId, int *count, QString *error);
+    bool remoteShowText(const QString &title, const QString &text, bool save, int *savedId);
+    void showRemoteDevices();
     void remoteTabletNote(const QString &ip, const QString &text);
 private:
     QLabel *remoteStatusLabel = nullptr;

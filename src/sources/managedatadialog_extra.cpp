@@ -38,6 +38,15 @@ void ManageDataDialog::setupSongbookExtras()
     connect(songbookUpButton, &QPushButton::clicked, this, [this]() { moveSongbook(-1); });
     connect(songbookDownButton, &QPushButton::clicked, this, [this]() { moveSongbook(+1); });
     connect(songbookExportAllButton, &QPushButton::clicked, this, &ManageDataDialog::exportAllSongbooks);
+
+    // the same Up / Down for Bibles (the order of the lists in Settings and here)
+    bibleUpButton = new QPushButton(this);
+    bibleDownButton = new QPushButton(this);
+    const int b = ui->verticalLayout_3->indexOf(ui->delete_bible_pushButton);
+    ui->verticalLayout_3->insertWidget(b + 1, bibleUpButton);
+    ui->verticalLayout_3->insertWidget(b + 2, bibleDownButton);
+    connect(bibleUpButton, &QPushButton::clicked, this, [this]() { moveBible(-1); });
+    connect(bibleDownButton, &QPushButton::clicked, this, [this]() { moveBible(+1); });
     retranslateSongbookExtras();
 }
 
@@ -52,6 +61,11 @@ void ManageDataDialog::retranslateSongbookExtras()
     songbookUpButton->setToolTip(remoteText(lang, "Move the selected songbook up. The order is used in the program and on the tablet.",
                                             "Поднять выбранный сборник. Этот порядок используется в программе и на планшете.",
                                             "Підняти вибраний збірник. Цей порядок використовується в програмі та на планшеті."));
+    if (bibleUpButton)
+    {
+        bibleUpButton->setText(songbookUpButton->text());
+        bibleDownButton->setText(remoteText(lang, "Move down", "Ниже ↓", "Нижче ↓"));
+    }
     songbookDownButton->setToolTip(remoteText(lang, "Move the selected songbook down.", "Опустить выбранный сборник.", "Опустити вибраний збірник."));
 }
 
@@ -72,6 +86,23 @@ void ManageDataDialog::moveSongbook(int delta)
     ui->songbookTableView->selectRow(target);
     ui->songbookTableView->setFocus();
     reload_songbook = true;     // the main window reloads its songbook menu after the dialog closes
+}
+
+void ManageDataDialog::moveBible(int delta)
+{
+    const int row = ui->bibleTableView->currentIndex().row();
+    const int target = row + delta;
+    if (row < 0 || target < 0 || target >= bible_list.size())
+        return;
+    QStringList ids;
+    for (const Bibles &b : std::as_const(bible_list))
+        ids << b.bibleId;
+    ids.swapItemsAt(row, target);
+    spSetItemOrder(QStringLiteral("bibleOrder"), ids);
+    load_bibles();
+    ui->bibleTableView->selectRow(target);
+    ui->bibleTableView->setFocus();
+    reload_bible = true;
 }
 
 void ManageDataDialog::exportAllSongbooks()

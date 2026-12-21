@@ -18,6 +18,8 @@
 ***************************************************************************/
 
 #include "../headers/biblesettingwidget.hpp"
+#include "../headers/songbookorder.hpp"
+#include <algorithm>
 #include "../headers/spdirs.hpp"
 #include "ui_biblesettingwidget.h"
 
@@ -470,12 +472,23 @@ void BibleSettingWidget::loadBibleVersions()
     // Get Bibles that exist in the database
     QSqlQuery sq;
     sq.exec("SELECT bible_name, id FROM BibleVersions");
+    QList<QPair<QString, QString>> found;
     while(sq.next())
-    {
-        bibles << sq.value(0).toString();
-        bible_id_list << sq.value(1).toString();
-    }
+        found << qMakePair(sq.value(1).toString(), sq.value(0).toString());
     sq.clear();
+    // the order chosen with Up / Down in Database management
+    const QStringList order = spItemOrder(QStringLiteral("bibleOrder"));
+    QList<int> idx;
+    for (int i = 0; i < found.size(); ++i)
+        idx << i;
+    std::stable_sort(idx.begin(), idx.end(), [&](int a, int b) {
+        return spSongbookRank(found.at(a).first, order, a) < spSongbookRank(found.at(b).first, order, b);
+    });
+    for (int i : std::as_const(idx))
+    {
+        bibles << found.at(i).second;
+        bible_id_list << found.at(i).first;
+    }
 
     // Fill bibles comboboxes
     ui->comboBoxPrimaryBible->clear();

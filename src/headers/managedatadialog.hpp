@@ -77,6 +77,9 @@ private:
     class QPushButton *songbookUpButton = nullptr;
     class QPushButton *songbookDownButton = nullptr;
     class QPushButton *songbookExportAllButton = nullptr;
+    void moveBible(int delta);
+    class QPushButton *bibleUpButton = nullptr;
+    class QPushButton *bibleDownButton = nullptr;
 
     QList<Bibles> bible_list;
     QList<Songbook> songbook_list;

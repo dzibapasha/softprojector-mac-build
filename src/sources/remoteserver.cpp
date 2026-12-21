@@ -28,6 +28,10 @@
 #include <QCheckBox>
 #include <QCoreApplication>
 #include <QDateTime>
+#include <QDir>
+#include <QFileInfo>
+#include <QPointer>
+#include <QStandardPaths>
 #include <QDialogButtonBox>
 #include <QFile>
 #include <QFormLayout>
@@ -120,6 +124,7 @@ RemoteServer::RemoteServer(SoftProjector *sp, QObject *parent)
     m_rev = QRandomGenerator::global()->bounded(1000000) + 1;
 
     loadSettings();
+    loadBlocked();
 
     m_statusTimer = new QTimer(this);
     connect(m_statusTimer, &QTimer::timeout, this, &RemoteServer::pollStatus);
@@ -227,12 +232,253 @@ int RemoteServer::activeClients() const
 {
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
     int n = 0;
-    for (auto it = m_seen.constBegin(); it != m_seen.constEnd(); ++it)
+    for (auto it = m_devices.constBegin(); it != m_devices.constEnd(); ++it)
     {
-        if (now - it.value() < 5000)
+        if (now - it.value().lastSeen < 5000 && !m_blocked.contains(it.key()))
             ++n;
     }
     return n;
+}
+
+// ---------------------------------------------------------------------------
+// devices
+// ---------------------------------------------------------------------------
+
+// Every page remembers a random id of its own (in the browser's storage) and sends it with each
+// request, together with the name typed on the device. Pages from before this version send no id:
+// they are told apart by their network address.
+QString RemoteServer::deviceIdOf(const QString &ip, const Request &req)
+{
+    QString id = QString::fromLatin1(req.headers.value(QByteArray("x-device-id"))).left(64);
+    static const QRegularExpression okId(QStringLiteral("^[A-Za-z0-9_-]{6,64}$"));
+    if (!okId.match(id).hasMatch())
+        id = QStringLiteral("ip-") + ip;
+    return id;
+}
+
+bool RemoteServer::deviceBlocked(const QString &ip, const Request &req) const
+{
+    return m_blocked.contains(deviceIdOf(ip, req));
+}
+
+static QString kindFromAgent(const QByteArray &ua)
+{
+    if (ua.contains("iPad"))
+        return QStringLiteral("iPad");
+    if (ua.contains("iPhone"))
+        return QStringLiteral("iPhone");
+    if (ua.contains("Android"))
+        return ua.contains("Mobile") ? QStringLiteral("Android phone") : QStringLiteral("Android tablet");
+    if (ua.contains("Windows"))
+        return QStringLiteral("Windows");
+    if (ua.contains("Macintosh"))
+        return QStringLiteral("Mac");
+    return QStringLiteral("?");
+}
+
+QString RemoteServer::noteDevice(const QString &ip, const Request &req, bool action)
+{
+    const QString id = deviceIdOf(ip, req);
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    const bool isNew = !m_devices.contains(id);
+    if (isNew && m_devices.size() > 200)
+        return id; // something is wrong; do not let the list grow without end
+    DeviceRow &d = m_devices[id];
+    QString name = QUrl::fromPercentEncoding(req.headers.value(QByteArray("x-device-name"))).simplified().left(40);
+    QString kind = QString::fromUtf8(req.headers.value(QByteArray("x-device-kind"))).simplified().left(30);
+    if (kind.isEmpty())
+        kind = kindFromAgent(req.headers.value(QByteArray("user-agent")));
+    const bool changed = isNew || d.name != name || d.ip != ip || d.kind != kind;
+    d.id = id;
+    d.name = name;
+    d.kind = kind;
+    d.ip = ip;
+    if (isNew)
+        d.firstSeen = now;
+    d.lastSeen = now;
+    if (action)
+        ++d.actions;
+    if (changed || action)
+        emit devicesChanged();
+    return id;
+}
+
+QList<RemoteServer::DeviceRow> RemoteServer::devices() const
+{
+    QList<DeviceRow> out;
+    for (auto it = m_devices.constBegin(); it != m_devices.constEnd(); ++it)
+    {
+        DeviceRow d = it.value();
+        d.blocked = m_blocked.contains(d.id);
+        out << d;
+    }
+    // blocked devices that have not come back since the program started
+    for (auto it = m_blocked.constBegin(); it != m_blocked.constEnd(); ++it)
+    {
+        if (m_devices.contains(it.key()))
+            continue;
+        DeviceRow d;
+        d.id = it.key();
+        d.name = it.value();
+        d.blocked = true;
+        out << d;
+    }
+    std::sort(out.begin(), out.end(), [](const DeviceRow &a, const DeviceRow &b) { return a.lastSeen > b.lastSeen; });
+    return out;
+}
+
+void RemoteServer::setDeviceBlocked(const QString &id, bool blocked)
+{
+    if (blocked)
+    {
+        const DeviceRow d = m_devices.value(id);
+        QString label = d.name;
+        if (!d.kind.isEmpty() && d.kind != QLatin1String("?"))
+            label = label.isEmpty() ? d.kind : label + QStringLiteral(" (") + d.kind + QLatin1Char(')');
+        m_blocked.insert(id, label.isEmpty() ? m_blocked.value(id) : label);
+    }
+    else
+        m_blocked.remove(id);
+    saveBlocked();
+    emit devicesChanged();
+    emit statusChanged();
+}
+
+void RemoteServer::forgetDevice(const QString &id)
+{
+    m_devices.remove(id);
+    emit devicesChanged();
+}
+
+void RemoteServer::loadBlocked()
+{
+    QSettings s(QStringLiteral("SoftProjector"), QStringLiteral("WebRemote"));
+    const QVariantMap map = s.value(QStringLiteral("blockedDevices")).toMap();
+    m_blocked.clear();
+    for (auto it = map.constBegin(); it != map.constEnd(); ++it)
+        m_blocked.insert(it.key(), it.value().toString());
+}
+
+void RemoteServer::saveBlocked()
+{
+    if (qEnvironmentVariableIsSet("SOFTPROJECTOR_REMOTE_TEST_PIN"))
+        return; // automated tests leave the settings alone
+    QVariantMap map;
+    for (auto it = m_blocked.constBegin(); it != m_blocked.constEnd(); ++it)
+        map.insert(it.key(), it.value());
+    QSettings s(QStringLiteral("SoftProjector"), QStringLiteral("WebRemote"));
+    s.setValue(QStringLiteral("blockedDevices"), map);
+}
+
+// ---------------------------------------------------------------------------
+// files sent from a phone: photos, PDF, PowerPoint
+// ---------------------------------------------------------------------------
+
+// POST /api/upload?batch=<id>&name=<file name>  — the body is the file itself.
+// Several files with the same batch id (photos) end up in one slide show.
+void RemoteServer::handleUpload(QTcpSocket *s, const Request &req)
+{
+    const QString batch = req.query.queryItemValue(QStringLiteral("batch"));
+    static const QRegularExpression okBatch(QStringLiteral("^[A-Za-z0-9]{6,40}$"));
+    if (!okBatch.match(batch).hasMatch() || req.body.isEmpty())
+    {
+        respondError(s, 400, "Bad upload");
+        return;
+    }
+    QString dir = m_uploads.value(batch);
+    if (dir.isEmpty())
+    {
+        if (m_uploads.size() > 20)
+        {
+            // old unfinished uploads
+            for (const QString &d : std::as_const(m_uploads))
+                QDir(d).removeRecursively();
+            m_uploads.clear();
+        }
+        dir = QStandardPaths::writableLocation(QStandardPaths::TempLocation)
+                + QStringLiteral("/SoftProjector-upload-") + batch;
+        QDir(dir).removeRecursively();
+        QDir().mkpath(dir);
+        m_uploads.insert(batch, dir);
+    }
+    if (QDir(dir).entryList(QDir::Files).size() >= 100)
+    {
+        respondError(s, 413, "Too many files");
+        return;
+    }
+
+    // a safe file name: letters, digits and a few signs; the extension decides how it is read
+    QString name = req.query.queryItemValue(QStringLiteral("name"), QUrl::FullyDecoded);
+    name = QFileInfo(name).fileName();
+    static const QRegularExpression bad(QStringLiteral("[^\\p{L}\\p{N} ._()-]"), QRegularExpression::UseUnicodePropertiesOption);
+    name.replace(bad, QStringLiteral("_"));
+    name = name.left(100).trimmed();
+    if (name.isEmpty() || name.startsWith(QLatin1Char('.')))
+        name = QStringLiteral("file");
+    const int n = QDir(dir).entryList(QDir::Files).size() + 1;
+    const QString path = dir + QStringLiteral("/%1 ").arg(n, 3, 10, QLatin1Char('0')) + name;
+    QFile f(path);
+    if (!f.open(QIODevice::WriteOnly) || f.write(req.body) != req.body.size())
+    {
+        respondError(s, 500, "Cannot save the file");
+        return;
+    }
+    f.close();
+    QJsonObject res;
+    res.insert(QStringLiteral("ok"), true);
+    res.insert(QStringLiteral("files"), n);
+    respondJson(s, 200, res);
+}
+
+// POST /api/upload_done {batch, title, show}: turns the files into a slide show (and shows it).
+void RemoteServer::handleUploadDone(QTcpSocket *s, const QString &ip, const Request &req)
+{
+    const QJsonObject o = QJsonDocument::fromJson(req.body).object();
+    const QString batch = o.value(QStringLiteral("batch")).toString();
+    const QString dir = m_uploads.take(batch);
+    if (dir.isEmpty())
+    {
+        respondError(s, 400, "Nothing was sent");
+        return;
+    }
+    QStringList files;
+    const QStringList names = QDir(dir).entryList(QDir::Files, QDir::Name);
+    for (const QString &n : names)
+        files << dir + QLatin1Char('/') + n;
+    const QString title = o.value(QStringLiteral("title")).toString().simplified().left(100);
+    const bool show = o.value(QStringLiteral("show")).toBool() && !m_locked;
+
+    // Importing may take a while (PowerPoint): the program stays responsive meanwhile, and the
+    // phone may give up and close the connection, so the socket is checked before answering.
+    QPointer<QTcpSocket> sock(s);
+    s->setProperty("long", true);
+    QString error;
+    int showId = 0, count = 0;
+    const bool ok = m_sp->remoteImportFiles(files, title, show, &showId, &count, &error);
+    QDir(dir).removeRecursively();
+    emit remoteAction(QStringLiteral("%1: upload, %2 file(s) -> slide show %3").arg(ip).arg(files.size()).arg(showId));
+    if (ok)
+    {
+        ++m_rev;
+        emit statusChanged();
+    }
+    if (!sock || sock->state() != QAbstractSocket::ConnectedState)
+        return;
+    QJsonObject res;
+    res.insert(QStringLiteral("ok"), ok);
+    if (ok)
+    {
+        res.insert(QStringLiteral("id"), showId);
+        res.insert(QStringLiteral("count"), count);
+        res.insert(QStringLiteral("shown"), show);
+        res.insert(QStringLiteral("locked"), m_locked);
+        respondJson(sock, 200, res);
+    }
+    else
+    {
+        res.insert(QStringLiteral("error"), error.isEmpty() ? QStringLiteral("Import failed") : error);
+        respondJson(sock, 422, res);
+    }
 }
 
 void RemoteServer::markSeen(const QString &ip)
@@ -289,6 +535,8 @@ void RemoteServer::onNewConnection()
 
         // A client that never finishes its request must not keep a connection open forever.
         QTimer::singleShot(10000, s, [s]() {
+            if (s->property("long").toBool())
+                return; // a file being sent from a phone: it has its own, longer limit
             if (s->state() != QAbstractSocket::UnconnectedState)
                 s->abort();
         });
@@ -320,17 +568,17 @@ void RemoteServer::onReadyRead()
     QByteArray &buf = m_buffers[s];
     buf.append(s->readAll());
 
-    if (buf.size() > 70000)
-    {
-        s->setProperty("done", true);
-        m_buffers.remove(s);
-        respondError(s, 413, "Request too large");
-        return;
-    }
-
     const int headEnd = buf.indexOf("\r\n\r\n");
     if (headEnd < 0)
+    {
+        if (buf.size() > 16384)
+        {
+            s->setProperty("done", true);
+            m_buffers.remove(s);
+            respondError(s, 413, "Request too large");
+        }
         return; // the headers are not complete yet
+    }
 
     Request req;
     const QList<QByteArray> lines = buf.left(headEnd).split('\n');
@@ -356,9 +604,13 @@ void RemoteServer::onReadyRead()
             req.headers.insert(line.left(colon).trimmed().toLower(), line.mid(colon + 1).trimmed());
     }
 
+    // Photos, PDF and PowerPoint files sent from a phone may be big; everything else is small.
+    const bool isUpload = (req.method == QLatin1String("POST") && req.path == QLatin1String("/api/upload"));
+    const qint64 maxBody = isUpload ? qint64(150) * 1024 * 1024 : 49152;
+
     bool ok = false;
-    const int contentLength = req.headers.value(QByteArray("content-length"), QByteArray("0")).toInt(&ok);
-    if (!ok || contentLength < 0 || contentLength > 49152)
+    const qint64 contentLength = req.headers.value(QByteArray("content-length"), QByteArray("0")).toLongLong(&ok);
+    if (!ok || contentLength < 0 || contentLength > maxBody)
     {
         s->setProperty("done", true);
         m_buffers.remove(s);
@@ -366,10 +618,38 @@ void RemoteServer::onReadyRead()
         return;
     }
 
+    // A big file is only accepted from a device that knows the PIN and is not blocked;
+    // this is checked before the file arrives, not after.
+    if (isUpload && !s->property("long").toBool())
+    {
+        const QString ip = peerIp(s);
+        int errorCode = 0;
+        if (!authorize(ip, req, &errorCode))
+        {
+            s->setProperty("done", true);
+            m_buffers.remove(s);
+            respondError(s, errorCode, errorCode == 429 ? "Too many attempts" : "Wrong PIN");
+            return;
+        }
+        if (deviceBlocked(ip, req))
+        {
+            s->setProperty("done", true);
+            m_buffers.remove(s);
+            respondError(s, 403, "blocked");
+            return;
+        }
+        s->setProperty("long", true);
+        QTimer::singleShot(15 * 60 * 1000, s, [s]() {
+            if (s->state() != QAbstractSocket::UnconnectedState)
+                s->abort();
+        });
+        buf.reserve(int(headEnd + 4 + contentLength));
+    }
+
     if (buf.size() < headEnd + 4 + contentLength)
         return; // the body is not complete yet
 
-    req.body = buf.mid(headEnd + 4, contentLength);
+    req.body = buf.mid(headEnd + 4, int(contentLength));
 
     // From here on "buf" must not be used any more: the entry is removed.
     s->setProperty("done", true);
@@ -392,11 +672,14 @@ void RemoteServer::respond(QTcpSocket *s, int code, const QByteArray &contentTyp
     case 204: reason = "No Content"; break;
     case 400: reason = "Bad Request"; break;
     case 401: reason = "Unauthorized"; break;
+    case 403: reason = "Forbidden"; break;
     case 404: reason = "Not Found"; break;
     case 405: reason = "Method Not Allowed"; break;
     case 413: reason = "Payload Too Large"; break;
     case 423: reason = "Locked"; break;
+    case 422: reason = "Unprocessable Content"; break;
     case 429: reason = "Too Many Requests"; break;
+    case 500: reason = "Internal Server Error"; break;
     default: break;
     }
 
@@ -539,7 +822,24 @@ void RemoteServer::handleRequest(QTcpSocket *s, const Request &req)
         respondError(s, errorCode, errorCode == 429 ? "Too many attempts" : "Wrong PIN");
         return;
     }
+    if (deviceBlocked(ip, req))
+    {
+        respondError(s, 403, "blocked");
+        return;
+    }
     markSeen(ip);
+    noteDevice(ip, req);
+
+    if (isPost && req.path == QLatin1String("/api/upload"))
+    {
+        handleUpload(s, req);
+        return;
+    }
+    if (isPost && req.path == QLatin1String("/api/upload_done"))
+    {
+        handleUploadDone(s, ip, req);
+        return;
+    }
 
     if (isGet && req.path == QLatin1String("/api/state"))
     {
@@ -563,7 +863,8 @@ void RemoteServer::handleRequest(QTcpSocket *s, const Request &req)
 
     if (isGet && req.path == QLatin1String("/api/songs"))
     {
-        QString q = req.query.queryItemValue(QStringLiteral("q"), QUrl::FullyDecoded).trimmed();
+        // "+" is how some browsers write a space in an address
+        QString q = req.query.queryItemValue(QStringLiteral("q"), QUrl::FullyDecoded).replace(QLatin1Char('+'), QLatin1Char(' ')).trimmed();
         if (q.length() > 100)
             q.truncate(100);
         const int book = req.query.queryItemValue(QStringLiteral("book")).toInt();
@@ -630,7 +931,8 @@ void RemoteServer::handleRequest(QTcpSocket *s, const Request &req)
 
     if (isGet && req.path == QLatin1String("/api/bible/search"))
     {
-        QString q = req.query.queryItemValue(QStringLiteral("q"), QUrl::FullyDecoded).trimmed();
+        // "+" is how some browsers write a space in an address
+        QString q = req.query.queryItemValue(QStringLiteral("q"), QUrl::FullyDecoded).replace(QLatin1Char('+'), QLatin1Char(' ')).trimmed();
         if (q.length() > 100)
             q.truncate(100);
         respondJson(s, 200, m_sp->remoteBibleSearch(q));
@@ -710,6 +1012,7 @@ void RemoteServer::handleRequest(QTcpSocket *s, const Request &req)
             respondError(s, 423, "The remote is locked by the operator");
             return;
         }
+        noteDevice(ip, req, true);
         handleCommand(s, ip, doc.object());
         return;
     }
@@ -780,6 +1083,16 @@ void RemoteServer::handleCommand(QTcpSocket *s, const QString &ip, const QJsonOb
         const int slide = o.value(QStringLiteral("slide")).toInt(0);
         ok = m_sp->remoteShowAnnouncement(id, slide);
         note = QStringLiteral("announcement id %1, slide %2").arg(id).arg(slide + 1);
+    }
+    else if (cmd == QLatin1String("announce_text"))
+    {
+        // text typed on the phone: shown at once, and kept in Announcements if asked
+        const QString title = o.value(QStringLiteral("title")).toString().simplified().left(100);
+        const QString text = o.value(QStringLiteral("text")).toString().left(5000);
+        const bool save = o.value(QStringLiteral("save")).toBool();
+        int savedId = 0;
+        ok = m_sp->remoteShowText(title, text, save, &savedId);
+        note = QStringLiteral("announcement typed on the device%1").arg(save ? QStringLiteral(", saved") : QString());
     }
     else if (cmd == QLatin1String("goto"))
     {

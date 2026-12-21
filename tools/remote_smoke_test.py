@@ -103,5 +103,31 @@ check("goto: out of range -> 404", code == 404, code)
 code, _ = call("/api/cmd", {"cmd": "nonsense"})
 check("unknown command -> 400", code == 400, code)
 
+# A photo sent from a phone becomes a slide show and is shown.
+import struct, zlib
+def make_png(w=4, h=3):
+    raw = b"".join(b"\x00" + b"\xc8\x28\x28" * w for _ in range(h))
+    chunk = lambda t, d: struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xffffffff)
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b"")
+png = make_png()
+def upload(path, data, pin_header=pin):
+    req = urllib.request.Request(base + path, data=data, headers={"X-Pin": pin_header, "Content-Type": "application/octet-stream"})
+    try:
+        with urllib.request.urlopen(req, timeout=20) as r:
+            return r.status, json.loads(r.read())
+    except urllib.error.HTTPError as e:
+        return e.code, e.read()
+code, _ = upload("/api/upload?batch=smoke1&name=x.png", png, pin_header="000000")
+check("upload: wrong PIN -> 401", code == 401, code)
+code, r = upload("/api/upload?batch=smoke1&name=photo.png", png)
+check("upload: photo accepted", code == 200 and r.get("ok") is True, r)
+code, r = call("/api/upload_done", {"batch": "smoke1", "title": "Smoke photos", "show": True})
+check("upload: slide show made and shown", code == 200 and r.get("count") == 1, r)
+code, r = call("/api/state?rev=0")
+check("upload: picture on the screen", code == 200 and r.get("live", {}).get("type") == "picture", r)
+code, r = call("/api/cmd", {"cmd": "announce_text", "title": "", "text": "Smoke announcement\n---\nSecond", "save": False})
+live = (r.get("state") or {}).get("live", {}) if isinstance(r, dict) else {}
+check("typed announcement shown, 2 slides", code == 200 and live.get("type") == "announce" and live.get("count") == 2, r)
+
 print("\nRESULT:", "ALL PASSED" if not failed else "%d FAILED" % failed)
 sys.exit(1 if failed else 0)

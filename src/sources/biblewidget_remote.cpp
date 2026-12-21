@@ -256,8 +256,26 @@ QJsonObject BibleWidget::remoteSearchJson(const QString &query)
         for (const BibleBook &b : books)
             names.insert(b.bookId.toInt(), b.book);
 
-        const QStringList terms = qn.split(QLatin1Char(' '), Qt::SkipEmptyParts);
+        QStringList terms = qn.split(QLatin1Char(' '), Qt::SkipEmptyParts);
         int found = 0;
+        // First the words as typed; if no verse has them all, a second pass ignores word endings
+        // ("обречен" finds "обречены", "обреченного"), since Russian words change their endings.
+        for (int pass = 0; pass < 2 && found == 0; ++pass)
+        {
+        if (pass == 1)
+        {
+            bool changed = false;
+            for (QString &t : terms)
+            {
+                if (t.size() > 5)
+                {
+                    t.chop(t.size() > 7 ? 3 : 2);
+                    changed = true;
+                }
+            }
+            if (!changed)
+                break;
+        }
         for (int i = 0; i < remoteIndex.size() && found < 40; ++i)
         {
             const RemoteBibleVerse &e = remoteIndex.at(i);
@@ -282,6 +300,7 @@ QJsonObject BibleWidget::remoteSearchJson(const QString &query)
             r.insert(QStringLiteral("text"), e.text.left(200));
             results.append(r);
             ++found;
+        }
         }
     }
 

@@ -39,6 +39,7 @@ public:
     explicit PictureWidget(QWidget *parent = 0);
     ~PictureWidget();
     int lastImportedSlides = 0; // number of slides made by the last importPresentation()
+    int lastImportedShowId = 0; // the slide show made by the last importPresentation() / importImages()
     QWidget *slideShowList();    // the list of slide shows (for its right-click menu)
     
 signals:
@@ -59,6 +60,8 @@ public slots:
     // Turns a PDF or PowerPoint file into a slide show (implemented in picturewidget_import.cpp).
     // "lang" is "en", "ru" or "ua" and selects the language of the messages. An empty error text means "cancelled".
     bool importPresentation(const QString &filePath, QString *errorText, const QString &lang = QStringLiteral("en"));
+    // Photos (JPEG, PNG, ...) as one new slide show named "title" (used by uploads from a phone).
+    bool importImages(const QStringList &files, const QString &title, QString *errorText, const QString &lang = QStringLiteral("en"));
 
 private slots:
     void on_listWidgetSlides_doubleClicked(const QModelIndex &index);

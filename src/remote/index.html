@@ -87,10 +87,18 @@ main{min-height:0;display:flex;flex-direction:column;padding:10px 16px 0}
 .sheet--big{max-width:680px;max-height:calc(100dvh - 40px);overflow-y:auto;-webkit-overflow-scrolling:touch}
 .step{font-weight:700;font-size:17px;margin:16px 0 6px}
 .step:first-of-type{margin-top:4px}
-.field{width:100%;min-height:52px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--bg);font-size:18px;outline:none}
+.field{color:var(--text);width:100%;min-height:52px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--bg);font-size:18px;outline:none}
 .field:focus,.area:focus{border-color:var(--live)}
-.area{width:100%;min-height:200px;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--bg);font:17px/1.4 var(--font);outline:none;resize:vertical}
+.area{color:var(--text);width:100%;min-height:200px;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--bg);font:17px/1.4 var(--font);outline:none;resize:vertical}
 .small{color:var(--muted);font-size:14px;margin:4px 2px 0}
+.addbtn{display:block;width:100%;min-height:52px;margin:0 0 10px;border-radius:14px;border:1px dashed #3f7a62;background:transparent;color:#9fd9bf;font-size:17px;font-weight:700}
+.addbtn:active{background:#2a4a3d}
+.check{display:flex;align-items:center;gap:10px;margin:14px 2px 0;font-size:17px}
+.check input{width:24px;height:24px}
+.progress{height:10px;border-radius:99px;background:var(--bg);border:1px solid var(--line);overflow:hidden;margin-top:12px}
+.progress>div{height:100%;width:0;background:var(--live);transition:width .2s}
+.sites{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:4px 0}
+.sites .btn{min-height:46px;font-size:15px}
 .pv{margin-top:8px;display:flex;flex-direction:column;gap:6px}
 .pv__v{padding:8px 12px;border-radius:10px;background:var(--bg);border:1px solid var(--line);font-size:15px;white-space:pre-wrap}
 .pv__l{font-size:13px;font-weight:700;color:var(--muted)}
@@ -200,7 +208,7 @@ button:disabled{opacity:.4}
 .sheet{width:100%;max-width:420px;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:22px}
 .sheet h2{margin:0 0 6px;font-size:22px}
 .sheet p{margin:0 0 16px;color:var(--muted);font-size:15px}
-.pin{width:100%;min-height:56px;text-align:center;font-size:28px;letter-spacing:.3em;border-radius:12px;
+.pin{color:var(--text);width:100%;min-height:56px;text-align:center;font-size:28px;letter-spacing:.3em;border-radius:12px;
   border:1px solid var(--line);background:var(--bg);outline:none}
 .pin:focus{border-color:var(--live)}
 .err{color:var(--danger);min-height:22px;margin:8px 0 0;font-size:15px}
@@ -305,6 +313,10 @@ button:disabled{opacity:.4}
 /* ================= тексты ================= */
 const I18N = {
   ru: {
+    devName:'Ваше имя (видно оператору)', devNamePh:'Например: Павел', blockedT:'Доступ закрыт', blockedP:'Оператор закрыл доступ к пульту для этого устройства. Если это ошибка, попросите оператора открыть доступ.', retry:'Проверить снова',
+    upAdd:'＋ Загрузить с телефона', upTitle:'Слайды с телефона', upPhotos:'Фото', upFile:'PDF или PowerPoint', upName:'Название (для фото)', upShow:'Сразу показать на экране', upHint:'Выберите фото (можно несколько) или файл PDF / PowerPoint. PowerPoint откроется на компьютере для преобразования — это займёт до минуты.', upSending:'Отправка {i} из {n}…', upWorking:'Компьютер готовит слайды…', upDone:'Готово: слайдов {n}', upLocked:'Сохранено. Показать нельзя: пульт заблокирован.', upErr:'Не получилось: {e}',
+    anAdd:'＋ Написать объявление', anTitle:'Новое объявление', anName:'Заголовок (необязательно)', anText:'Текст объявления', anHint:'Чтобы сделать несколько слайдов, разделите их строкой из трёх чёрточек: ---', anSave:'Сохранить в объявлениях', anShow:'Показать', anEmpty:'Напишите текст объявления.',
+    nsSites:'Искать на сайтах песен', nsAll:'Везде (Google)',
     rep:'Сообщить о проблеме', repHint:'Что не так? Опишите коротко: это запишется в журнал программы на компьютере, и оператор сможет отправить отчёт.', repSend:'Отправить', repDone:'Записано, спасибо!',
     mStart:'Начинается с', mContains:'Содержит', nsSearchHint2:'Откроется Google. Откройте сайт с песней, выделите слова и нажмите «Скопировать». Потом нажмите стрелку «Назад» — вы вернётесь сюда, и окно откроется само.',
     tAnn:'Объявления', annEmpty:'Объявлений пока нет. Их добавляет оператор на компьютере.', toAnn:'‹ К объявлениям', annPick:'Выберите объявление.', net:'Из интернета', nsTitle:'Новая песня из интернета', ns1:'1. Название песни или первая строчка', nsSearch:'Искать слова в интернете', nsSearchHint:'Откроется новая вкладка. Откройте сайт с песней, выделите слова, нажмите «Скопировать» и вернитесь на эту вкладку.', ns2:'2. Вставьте слова песни сюда', ns2Hint:'Нажмите и подержите палец в поле, затем «Вставить».', nsPaste:'Вставить', ns3:'3. Проверьте', nsName:'Название песни', nsSaveShow:'Сохранить и показать', nsSave:'Только сохранить', nsSaved:'Песня добавлена в сборник «{b}»', nsEmpty:'Сначала вставьте слова песни.', nsNotFound:'Такой песни нет в сборниках.', nsFind:'Найти «{q}» в интернете', nsQuery:' слова песни', nsVerses:'Куплетов и припевов: {n}',
@@ -335,6 +347,10 @@ const I18N = {
     errGeneric:'Не получилось. Попробуйте ещё раз.', notFound:'Песня не найдена'
   },
   uk: {
+    devName:'Ваше ім\'я (бачить оператор)', devNamePh:'Наприклад: Павло', blockedT:'Доступ закрито', blockedP:'Оператор закрив доступ до пульта для цього пристрою. Якщо це помилка, попросіть оператора відкрити доступ.', retry:'Перевірити знову',
+    upAdd:'＋ Завантажити з телефона', upTitle:'Слайди з телефона', upPhotos:'Фото', upFile:'PDF або PowerPoint', upName:'Назва (для фото)', upShow:'Одразу показати на екрані', upHint:'Виберіть фото (можна кілька) або файл PDF / PowerPoint. PowerPoint відкриється на комп\'ютері для перетворення — це займе до хвилини.', upSending:'Надсилання {i} з {n}…', upWorking:'Комп\'ютер готує слайди…', upDone:'Готово: слайдів {n}', upLocked:'Збережено. Показати не можна: пульт заблоковано.', upErr:'Не вийшло: {e}',
+    anAdd:'＋ Написати оголошення', anTitle:'Нове оголошення', anName:'Заголовок (необов\'язково)', anText:'Текст оголошення', anHint:'Щоб зробити кілька слайдів, розділіть їх рядком із трьох рисок: ---', anSave:'Зберегти в оголошеннях', anShow:'Показати', anEmpty:'Напишіть текст оголошення.',
+    nsSites:'Шукати на сайтах пісень', nsAll:'Скрізь (Google)',
     rep:'Повідомити про проблему', repHint:'Що не так? Опишіть коротко: це запишеться в журнал програми на комп’ютері, і оператор зможе надіслати звіт.', repSend:'Надіслати', repDone:'Записано, дякуємо!',
     mStart:'Починається з', mContains:'Містить', nsSearchHint2:'Відкриється Google. Відкрийте сайт із піснею, виділіть слова й натисніть «Скопіювати». Потім натисніть стрілку «Назад» — ви повернетеся сюди, і вікно відкриється саме.',
     tAnn:'Оголошення', annEmpty:'Оголошень поки немає. Їх додає оператор на комп’ютері.', toAnn:'‹ До оголошень', annPick:'Оберіть оголошення.', net:'З інтернету', nsTitle:'Нова пісня з інтернету', ns1:'1. Назва пісні або перший рядок', nsSearch:'Шукати слова в інтернеті', nsSearchHint:'Відкриється нова вкладка. Відкрийте сайт із піснею, виділіть слова, натисніть «Скопіювати» і поверніться на цю вкладку.', ns2:'2. Вставте слова пісні сюди', ns2Hint:'Натисніть і потримайте палець у полі, потім «Вставити».', nsPaste:'Вставити', ns3:'3. Перевірте', nsName:'Назва пісні', nsSaveShow:'Зберегти й показати', nsSave:'Лише зберегти', nsSaved:'Пісню додано до збірника «{b}»', nsEmpty:'Спочатку вставте слова пісні.', nsNotFound:'Такої пісні немає у збірниках.', nsFind:'Знайти «{q}» в інтернеті', nsQuery:' слова пісні', nsVerses:'Куплетів і приспівів: {n}',
@@ -365,6 +381,10 @@ const I18N = {
     errGeneric:'Не вийшло. Спробуйте ще раз.', notFound:'Пісню не знайдено'
   },
   en: {
+    devName:'Your name (the operator sees it)', devNamePh:'For example: Paul', blockedT:'Access closed', blockedP:'The operator closed the remote for this device. If this is a mistake, ask the operator to allow it again.', retry:'Check again',
+    upAdd:'＋ Send from this phone', upTitle:'Slides from the phone', upPhotos:'Photos', upFile:'PDF or PowerPoint', upName:'Name (for photos)', upShow:'Show on the screen at once', upHint:'Choose photos (several are fine) or a PDF / PowerPoint file. PowerPoint opens on the computer to convert it; this takes up to a minute.', upSending:'Sending {i} of {n}…', upWorking:'The computer is preparing the slides…', upDone:'Done: {n} slides', upLocked:'Saved. It cannot be shown: the remote is locked.', upErr:'Failed: {e}',
+    anAdd:'＋ Write an announcement', anTitle:'New announcement', anName:'Title (optional)', anText:'Announcement text', anHint:'For several slides, separate them with a line of three dashes: ---', anSave:'Keep in Announcements', anShow:'Show', anEmpty:'Type the announcement text.',
+    nsSites:'Search the song sites', nsAll:'Everywhere (Google)',
     rep:'Report a problem', repHint:'What is wrong? Describe it briefly: it goes into the program’s log on the computer, and the operator can send a report.', repSend:'Send', repDone:'Saved, thank you!',
     mStart:'Starts with', mContains:'Contains', nsSearchHint2:'Google opens. Open a page with the song, select the words and tap “Copy”. Then tap the Back arrow: you come back here and this window opens again.',
     tAnn:'Announcements', annEmpty:'No announcements yet. The operator adds them on the computer.', toAnn:'‹ Back to announcements', annPick:'Pick an announcement.', net:'Internet', nsTitle:'New song from the internet', ns1:'1. Song title or first line', nsSearch:'Search the internet for the words', nsSearchHint:'A new tab opens. Open a page with the song, select the words, tap “Copy” and come back to this tab.', ns2:'2. Paste the words here', ns2Hint:'Touch and hold in the box, then “Paste”.', nsPaste:'Paste', ns3:'3. Check', nsName:'Song title', nsSaveShow:'Save and show', nsSave:'Save only', nsSaved:'Song added to the songbook “{b}”', nsEmpty:'Paste the words of the song first.', nsNotFound:'This song is not in the songbooks.', nsFind:'Find “{q}” on the internet', nsQuery:' lyrics', nsVerses:'Verses and choruses: {n}',
@@ -456,13 +476,51 @@ let pollTimer = null;
 let toastTimer = null;
 
 /* ================= связь с программой ================= */
+// Every device keeps a random id of its own; with the name typed at login the operator sees who is
+// connected and can close the remote for one device (Web remote > Connected devices).
+const devId = (() => {
+  let v = store.get('sp_dev');
+  if (!/^[A-Za-z0-9]{6,64}$/.test(v)) {
+    const a = new Uint8Array(12);
+    try { crypto.getRandomValues(a); } catch (_) { for (let i = 0; i < a.length; i++) a[i] = Math.random() * 256; }
+    v = 'd' + Array.from(a, b => b.toString(16).padStart(2, '0')).join('');
+    store.set('sp_dev', v);
+  }
+  return v;
+})();
+function devKind() {
+  const u = navigator.userAgent;
+  if (/iPad/.test(u) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 1)) return 'iPad';
+  if (/iPhone/.test(u)) return 'iPhone';
+  if (/Android/.test(u)) return /Mobile/.test(u) ? 'Android phone' : 'Android tablet';
+  if (/Windows/.test(u)) return 'Windows';
+  if (/Macintosh/.test(u)) return 'Mac';
+  return '?';
+}
+function hdrs(extra) {
+  return Object.assign({ 'X-Pin': pin, 'X-Device-Id': devId, 'X-Device-Kind': devKind(),
+    'X-Device-Name': encodeURIComponent(store.get('sp_name')) }, extra || {});
+}
+let blockedOpen = false;
+function showBlocked() {
+  if (blockedOpen) return;
+  blockedOpen = true;
+  clearTimeout(pollTimer);
+  $('#overlay').replaceChildren(h('div', { class: 'overlay' },
+    h('div', { class: 'sheet' },
+      h('h2', { text: T('blockedT') }),
+      h('p', { text: T('blockedP') }),
+      h('div', { class: 'sheet__btns' },
+        h('button', { class: 'btn btn--primary', text: T('retry'), onclick: () => { blockedOpen = false; closeOverlay(); poll(); } })))));
+}
+
 async function api(path, opt = {}) {
   const ctl = new AbortController();
   const t = setTimeout(() => ctl.abort(), 4500);
   try {
     const res = await fetch(path, {
       method: opt.method || 'GET',
-      headers: { 'X-Pin': pin, 'Content-Type': 'application/json' },
+      headers: hdrs({ 'Content-Type': 'application/json' }),
       body: opt.body ? JSON.stringify(opt.body) : undefined,
       cache: 'no-store',
       signal: ctl.signal
@@ -480,13 +538,14 @@ async function api(path, opt = {}) {
 
 async function poll() {
   clearTimeout(pollTimer);
-  if (authOpen) return;
+  if (authOpen || blockedOpen) return;
   try {
     const r = await api('/api/state?rev=' + rev);
     setOnline(true);
     if (r && !r.same) applyState(r);
   } catch (e) {
     if (e.status === 401 || e.status === 429) { showAuth(e.status === 429 ? T('pinBlocked') : ''); return; }
+    if (e.status === 403) { showBlocked(); return; }
     setOnline(false);
   }
   pollTimer = setTimeout(poll, online ? 700 : 1500);
@@ -499,6 +558,7 @@ async function cmd(body) {
     return r;
   } catch (e) {
     if (e.status === 401 || e.status === 429) showAuth('');
+    else if (e.status === 403) showBlocked();
     else if (e.status === 423) toast(T('locked'));
     else toast(T('errGeneric'));
     return null;
@@ -748,6 +808,7 @@ async function showVerse(i) {
 /* ----- Библия ----- */
 function authErr(e) {
   if (e && (e.status === 401 || e.status === 429)) { showAuth(e.status === 429 ? T('pinBlocked') : ''); return true; }
+  if (e && e.status === 403) { showBlocked(); return true; }
   return false;
 }
 
@@ -952,7 +1013,7 @@ async function loadSlides() {
 
 function renderSlidesList() {
   const box = $('#slidesList');
-  box.replaceChildren();
+  box.replaceChildren(h('button', { class: 'addbtn', text: T('upAdd'), onclick: openUpload }));
   if (!slides) return;
   if (!slides.length) { box.append(h('div', { class: 'hint', text: T('slidesEmpty') })); return; }
   for (const x of slides) {
@@ -976,7 +1037,7 @@ function openSlides(x) {
 async function thumbUrl(id, n) {
   const key = id + ':' + n;
   if (thumbCache.has(key)) return thumbCache.get(key);
-  const res = await fetch('/api/slides/thumb?id=' + id + '&n=' + n, { headers: { 'X-Pin': pin } });
+  const res = await fetch('/api/slides/thumb?id=' + id + '&n=' + n, { headers: hdrs() });
   if (!res.ok) throw new Error('thumb');
   const url = URL.createObjectURL(await res.blob());
   thumbCache.set(key, url);
@@ -1060,7 +1121,7 @@ async function loadAnn() {
 }
 function renderAnnList() {
   const box = $('#annList');
-  box.replaceChildren();
+  box.replaceChildren(h('button', { class: 'addbtn', text: T('anAdd'), onclick: openAnnWrite }));
   if (!anns) return;
   if (!anns.length) { box.append(h('div', { class: 'hint', text: T('annEmpty') })); return; }
   for (const a of anns) {
@@ -1143,6 +1204,15 @@ function openNewSong(query) {
     draft.set({ q: q.value, text: text.value, title: nameTouched ? name.value : '', open: true });
     location.href = 'https://www.google.com/search?q=' + encodeURIComponent(s + T('nsQuery'));
   };
+  // the church's usual song sites: Google limited to them, so the results are only song pages
+  const SITES = ['holychords.pro', 'fon-ki.com', 'mscmusic.org'];
+  const searchSites = (list) => {
+    const s = q.value.trim();
+    if (!s) { q.focus(); return; }
+    draft.set({ q: q.value, text: text.value, title: nameTouched ? name.value : '', open: true });
+    const where = list.map(x => 'site:' + x).join(' OR ');
+    location.href = 'https://www.google.com/search?q=' + encodeURIComponent(s + ' ' + where);
+  };
   const paste = (navigator.clipboard && navigator.clipboard.readText)
     ? h('button', { class: 'btn', text: T('nsPaste'), onclick: async () => {
         try { const t = await navigator.clipboard.readText(); if (t) { text.value = t; save(); preview(); } } catch (_) { text.focus(); } } })
@@ -1167,7 +1237,10 @@ function openNewSong(query) {
     h('div', { class: 'sheet sheet--big' },
       h('h2', { text: T('nsTitle') }),
       h('div', { class: 'step', text: T('ns1') }), q,
-      h('button', { class: 'bigbtn', text: T('nsSearch'), onclick: search }),
+      h('button', { class: 'bigbtn', text: T('nsSites'), onclick: () => searchSites(SITES) }),
+      h('div', { class: 'sites' },
+        ...SITES.map(x => h('button', { class: 'btn', text: x, onclick: () => searchSites([x]) })),
+        h('button', { class: 'btn', text: T('nsAll'), onclick: search })),
       h('div', { class: 'small', text: T('nsSearchHint2') }),
       h('div', { class: 'step', text: T('ns2') }), text,
       h('div', { class: 'small', text: T('ns2Hint') }),
@@ -1181,9 +1254,129 @@ function openNewSong(query) {
   if (!q.value) setTimeout(() => q.focus(), 50);
 }
 
+/* ----- слайды с телефона ----- */
+// Photos are made smaller on the phone (a 12-megapixel photo would take long over Wi-Fi);
+// a photo the browser cannot draw is sent as it is.
+async function toJpeg(file) {
+  try {
+    const url = URL.createObjectURL(file);
+    const img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = url; });
+    const k = Math.min(1, 1920 / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(img.naturalWidth * k));
+    c.height = Math.max(1, Math.round(img.naturalHeight * k));
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    URL.revokeObjectURL(url);
+    const blob = await new Promise(ok => c.toBlob(b => ok(b), 'image/jpeg', 0.88));
+    return blob ? { blob, name: (file.name || 'photo').replace(/\.[^.]*$/, '') + '.jpg' } : { blob: file, name: file.name || 'photo.jpg' };
+  } catch (_) { return { blob: file, name: file.name || 'photo.jpg' }; }
+}
+function sendFile(path, blob, onProg) {
+  return new Promise((ok, no) => {
+    const x = new XMLHttpRequest();
+    x.open('POST', path);
+    const hh = hdrs({ 'Content-Type': 'application/octet-stream' });
+    for (const k in hh) x.setRequestHeader(k, hh[k]);
+    x.upload.onprogress = e => { if (e.lengthComputable) onProg(e.loaded / e.total); };
+    x.onload = () => {
+      let d = null; try { d = JSON.parse(x.responseText); } catch (_) {}
+      if (x.status >= 200 && x.status < 300) ok(d);
+      else { const er = new Error((d && d.error) || ('HTTP ' + x.status)); er.status = x.status; no(er); }
+    };
+    x.onerror = () => no(new Error(T('offline')));
+    x.send(blob);
+  });
+}
+async function postLong(path, body) {
+  // no time limit: PowerPoint on the computer may need a minute
+  const res = await fetch(path, { method: 'POST', headers: hdrs({ 'Content-Type': 'application/json' }), body: JSON.stringify(body), cache: 'no-store' });
+  let d = null; try { d = await res.json(); } catch (_) {}
+  if (!res.ok) { const er = new Error((d && d.error) || ('HTTP ' + res.status)); er.status = res.status; throw er; }
+  return d;
+}
+function openUpload() {
+  const title = h('input', { class: 'field', type: 'text', autocomplete: 'off', maxlength: 100, placeholder: T('upName') });
+  const showNow = h('input', { type: 'checkbox', checked: true });
+  const photos = h('input', { type: 'file', accept: 'image/*', multiple: true, hidden: true });
+  const file = h('input', { type: 'file', hidden: true,
+    accept: '.pdf,.pptx,.ppt,.ppsx,.pps,.odp,application/pdf,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/vnd.ms-powerpoint' });
+  const status = h('div', { class: 'small' });
+  const bar = h('div');
+  const prog = h('div', { class: 'progress', hidden: true }, bar);
+  const err = h('p', { class: 'err' });
+  const b1 = h('button', { class: 'bigbtn', text: '📷 ' + T('upPhotos'), onclick: () => photos.click() });
+  const b2 = h('button', { class: 'bigbtn', text: '📄 ' + T('upFile'), onclick: () => file.click() });
+  const cancelBtn = h('button', { class: 'btn', text: T('cancel'), onclick: closeOverlay });
+  let busy = false;
+  const run = async (list) => {
+    if (busy || !list.length) return;
+    busy = true; err.textContent = ''; b1.disabled = b2.disabled = cancelBtn.disabled = true; prog.hidden = false;
+    const batch = 'b' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    try {
+      for (let i = 0; i < list.length; i++) {
+        status.textContent = T('upSending', { i: i + 1, n: list.length });
+        const f = list[i];
+        const isImg = /^image\//.test(f.type) || /\.(jpe?g|png|gif|heic|heif|webp|bmp|tiff?)$/i.test(f.name || '');
+        const item = isImg ? await toJpeg(f) : { blob: f, name: f.name || 'file' };
+        await sendFile('/api/upload?batch=' + batch + '&name=' + encodeURIComponent(item.name), item.blob,
+                       p => { bar.style.width = Math.round(((i + p) / list.length) * 100) + '%'; });
+      }
+      bar.style.width = '100%';
+      status.textContent = T('upWorking');
+      const r = await postLong('/api/upload_done', { batch, title: title.value.trim(), show: showNow.checked });
+      closeOverlay();
+      toast(showNow.checked && r.locked ? T('upLocked') : T('upDone', { n: r.count }));
+      await loadSlides();
+      const x = (slides || []).find(v => v.id === r.id);
+      if (x) openSlides(x);
+    } catch (e) {
+      if (!authErr(e)) err.textContent = T('upErr', { e: e.message || '' });
+      b1.disabled = b2.disabled = cancelBtn.disabled = false; prog.hidden = true; status.textContent = '';
+    } finally { busy = false; photos.value = ''; file.value = ''; }
+  };
+  photos.addEventListener('change', () => run(Array.from(photos.files || [])));
+  file.addEventListener('change', () => run(Array.from(file.files || [])));
+  $('#overlay').replaceChildren(h('div', { class: 'overlay' },
+    h('div', { class: 'sheet sheet--big' },
+      h('h2', { text: T('upTitle') }),
+      h('div', { class: 'small', text: T('upHint') }),
+      b1, b2, photos, file, title,
+      h('label', { class: 'check' }, showNow, T('upShow')),
+      prog, status, err,
+      h('div', { class: 'sheet__btns' }, cancelBtn))));
+}
+
+/* ----- объявление, написанное на телефоне ----- */
+function openAnnWrite() {
+  const title = h('input', { class: 'field', type: 'text', autocomplete: 'off', maxlength: 100, placeholder: T('anName') });
+  const text = h('textarea', { class: 'area', placeholder: T('anText') });
+  const save = h('input', { type: 'checkbox' });
+  const err = h('p', { class: 'err' });
+  const go = async () => {
+    err.textContent = '';
+    if (!text.value.trim()) { err.textContent = T('anEmpty'); text.focus(); return; }
+    const r = await cmd({ cmd: 'announce_text', title: title.value.trim(), text: text.value, save: save.checked });
+    if (r && r.ok !== false) { closeOverlay(); if (save.checked) loadAnn(); }
+  };
+  $('#overlay').replaceChildren(h('div', { class: 'overlay' },
+    h('div', { class: 'sheet sheet--big' },
+      h('h2', { text: T('anTitle') }),
+      title, h('div', { style: 'height:10px' }), text,
+      h('div', { class: 'small', text: T('anHint') }),
+      h('label', { class: 'check' }, save, T('anSave')),
+      err,
+      h('div', { class: 'sheet__btns' },
+        h('button', { class: 'btn', text: T('cancel'), onclick: closeOverlay }),
+        h('button', { class: 'btn btn--primary', text: T('anShow'), onclick: go })))));
+  setTimeout(() => text.focus(), 50);
+}
+
 function openReport() {
   const text = h('textarea', { class: 'area', style: 'min-height:140px' });
   const err = h('p', { class: 'err' });
+  const who = h('input', { class: 'field', type: 'text', autocomplete: 'off', maxlength: 40, placeholder: T('devNamePh') });
+  who.value = store.get('sp_name');
+  who.addEventListener('change', () => store.set('sp_name', who.value.trim()));
   const send = async () => {
     if (!text.value.trim()) { text.focus(); return; }
     try {
@@ -1195,6 +1388,7 @@ function openReport() {
     h('div', { class: 'sheet sheet--big' },
       h('h2', { text: T('rep') }),
       h('div', { class: 'small', text: T('repHint') }), text, err,
+      h('div', { class: 'step', text: T('devName') }), who,
       h('div', { class: 'sheet__btns' },
         h('button', { class: 'btn', text: T('cancel'), onclick: closeOverlay }),
         h('button', { class: 'btn btn--primary', text: T('repSend'), onclick: send })))));
@@ -1231,14 +1425,18 @@ function showAuth(msg) {
   clearTimeout(pollTimer);
   const err = h('p', { class: 'err', text: msg || '' });
   const input = h('input', { class: 'pin', type: 'password', inputmode: 'numeric', autocomplete: 'off', maxlength: 12, 'aria-label': 'PIN' });
+  const who = h('input', { class: 'field', type: 'text', autocomplete: 'off', maxlength: 40, placeholder: T('devNamePh') });
+  who.value = store.get('sp_name');
   const go = async () => {
     pin = input.value.trim();
     if (!pin) return;
+    store.set('sp_name', who.value.trim());
     try {
       const r = await api('/api/state?rev=0');
       store.set('sp_pin', pin);
       authOpen = false; closeOverlay(); rev = 0; applyState(r); setOnline(true); poll(); reopenDraft();
     } catch (e) {
+      if (e.status === 403) { authOpen = false; showBlocked(); return; }
       if (e.status === 429) err.textContent = T('pinBlocked');
       else if (e.status === 401) err.textContent = T('pinWrong');
       else err.textContent = T('offline');
@@ -1250,7 +1448,9 @@ function showAuth(msg) {
     h('div', { class: 'sheet' },
       h('h2', { text: T('pinTitle') }),
       h('p', { text: T('pinHint') }),
-      input, err,
+      input,
+      h('div', { class: 'step', text: T('devName') }), who,
+      err,
       h('div', { class: 'sheet__btns' }, h('button', { class: 'btn btn--primary', text: T('pinGo'), onclick: go })))));
   setTimeout(() => input.focus(), 50);
 }

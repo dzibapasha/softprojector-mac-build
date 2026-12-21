@@ -100,7 +100,8 @@ SOURCES += sources/main.cpp \
     sources/managedatadialog_extra.cpp \
     sources/songsync.cpp \
     sources/softprojector_sync.cpp \
-    sources/softprojector_report.cpp
+    sources/softprojector_report.cpp \
+    sources/softprojector_devices.cpp
 HEADERS += headers/softprojector.hpp \
     headers/songwidget.hpp \
     headers/biblewidget.hpp \

@@ -68,8 +68,25 @@ public:
 
     static QString randomPin();
 
+    // Phones and tablets that used the remote since the program started, and blocked ones.
+    struct DeviceRow
+    {
+        QString id;
+        QString name;     // typed on the device ("Павел")
+        QString kind;     // iPad, iPhone, Android tablet, ...
+        QString ip;
+        qint64 firstSeen = 0;
+        qint64 lastSeen = 0;
+        int actions = 0;  // commands sent (show, next, ...)
+        bool blocked = false;
+    };
+    QList<DeviceRow> devices() const;
+    void setDeviceBlocked(const QString &id, bool blocked);
+    void forgetDevice(const QString &id);
+
 signals:
     void statusChanged();
+    void devicesChanged();
     void remoteAction(const QString &text);
 
 private slots:
@@ -116,6 +133,13 @@ private:
     void handleCommand(QTcpSocket *s, const QString &ip, const QJsonObject &o);
     bool authorize(const QString &ip, const Request &req, int *errorCode);
     void markSeen(const QString &ip);
+    QString noteDevice(const QString &ip, const Request &req, bool action = false);
+    bool deviceBlocked(const QString &ip, const Request &req) const;
+    static QString deviceIdOf(const QString &ip, const Request &req);
+    void loadBlocked();
+    void saveBlocked();
+    void handleUpload(QTcpSocket *s, const Request &req);
+    void handleUploadDone(QTcpSocket *s, const QString &ip, const Request &req);
 
     QJsonObject buildState();
     QJsonObject searchSongs(const QString &query, int bookId = 0, bool startsWith = false);
@@ -141,6 +165,9 @@ private:
     QHash<QTcpSocket *, QByteArray> m_buffers;
     QHash<QString, FailInfo> m_fails;
     QHash<QString, qint64> m_seen;
+    QHash<QString, DeviceRow> m_devices;
+    QHash<QString, QString> m_blocked;     // device id -> name, kept between starts
+    QHash<QString, QString> m_uploads;     // batch -> folder with the files sent so far
     int m_lastClientCount = 0;
 
     int m_rev = 1;

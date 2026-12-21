@@ -399,6 +399,39 @@ static QStringList formatPastedSong(QString text, const QString &lang, QString *
     text.replace(QChar(0x00A0), QLatin1Char(' '));
     text.replace(QChar(0x2028), QLatin1Char('\n'));
 
+    // Chords from song sites: lines made only of chords ("Am   G  C/E   D7") are dropped,
+    // chords written inside the words in brackets ("[Am]Слава") are removed.
+    {
+        static const QRegularExpression chordTok(QStringLiteral(
+            "^\\(?[A-H](#|b|♯|♭)?(m|maj|min|dim|aug|sus|add|M)?\\d*((sus|add|maj|dim|aug)\\d*|[+\\-°])*(/[A-H](#|b|♯|♭)?)?\\)?$"));
+        static const QRegularExpression bracketChord(QStringLiteral(
+            "\\[[A-H](#|b)?[a-z0-9#+/°]*\\]"));
+        static const QRegularExpression extraTok(QStringLiteral("^(\\||-+|x\\d|х\\d|\\d+х|\\d+x|:|\\.|N\\.?C\\.?)$"));
+        QStringList kept;
+        const QStringList raw = text.split(QLatin1Char('\n'));
+        for (QString line : raw)
+        {
+            line.remove(bracketChord);
+            const QStringList toks = line.simplified().split(QLatin1Char(' '), Qt::SkipEmptyParts);
+            bool chordsOnly = !toks.isEmpty();
+            bool anyChord = false;
+            for (const QString &t : toks)
+            {
+                if (chordTok.match(t).hasMatch())
+                    anyChord = true;
+                else if (!extraTok.match(t).hasMatch())
+                {
+                    chordsOnly = false;
+                    break;
+                }
+            }
+            if (chordsOnly && anyChord)
+                continue;
+            kept << line;
+        }
+        text = kept.join(QLatin1Char('\n'));
+    }
+
     // split into blocks at empty lines
     QList<QStringList> blocks;
     QStringList cur;
@@ -796,6 +829,10 @@ void SoftProjector::setupRemote()
     remoteQrAction->setMenuRole(QAction::NoRole);
     connect(remoteQrAction, &QAction::triggered, this, &SoftProjector::remoteShowQrCode);
 
+    remoteDevicesAction = remoteMenu->addAction(QString());
+    remoteDevicesAction->setMenuRole(QAction::NoRole);
+    connect(remoteDevicesAction, &QAction::triggered, this, &SoftProjector::showRemoteDevices);
+
     // The status bar is only shown while the web remote is switched on.
     remoteStatusLabel = new QLabel(this);
     statusBar()->addPermanentWidget(remoteStatusLabel);
@@ -944,6 +981,9 @@ void SoftProjector::retranslateRemote()
     remoteQrAction->setText(remoteText(lang, "QR code for connecting a tablet...",
                                        "QR-код для подключения планшета...",
                                        "QR-код для підключення планшета..."));
+    remoteDevicesAction->setText(remoteText(lang, "Connected devices...",
+                                            "Подключённые устройства...",
+                                            "Підключені пристрої..."));
     retranslateUpdater();
     retranslateSync();
     retranslateReports();

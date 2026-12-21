@@ -29,6 +29,7 @@
 #include <QDirIterator>
 #include <QProcess>
 #include <QProgressDialog>
+#include <QImageReader>
 #include <QTemporaryDir>
 #include <QTextStream>
 
@@ -390,6 +391,66 @@ bool PictureWidget::importPresentation(const QString &filePath, QString *errorTe
         }
     }
     lastImportedSlides = items.size();
+    lastImportedShowId = show.slideShowId;
+    return true;
+}
+
+bool PictureWidget::importImages(const QStringList &files, const QString &title, QString *errorText, const QString &lang)
+{
+    s_lang = lang;
+    QString dummy;
+    if (!errorText)
+        errorText = &dummy;
+
+    int longSide = mySettings.resize ? mySettings.boundWidth : 1920;
+    if (longSide < 1280)
+        longSide = 1280;
+    if (longSide > 2560)
+        longSide = 2560;
+
+    QList<SlideShowItem> items;
+    for (const QString &f : files)
+    {
+        QImageReader reader(f);
+        reader.setAutoTransform(true); // photos turned on their side by the phone are put upright
+        QImage img = reader.read();
+        if (img.isNull())
+            continue;
+        if (qMax(img.width(), img.height()) > longSide)
+            img = img.scaled(longSide, longSide, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+        const QPixmap full = QPixmap::fromImage(img.convertToFormat(QImage::Format_RGB32));
+        SlideShowItem sd;
+        sd.image = full;
+        sd.imagePreview = full.scaled(400, 400, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+        sd.imageSmall = full.scaled(100, 100, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+        sd.name = QFileInfo(f).completeBaseName();
+        sd.path = f;
+        items.append(sd);
+        QApplication::processEvents();
+    }
+    if (items.isEmpty())
+    {
+        *errorText = L("The pictures could not be read.", "Не удалось прочитать картинки.", "Не вдалося прочитати картинки.");
+        return false;
+    }
+
+    SlideShow show;
+    show.name = title;
+    show.info = L("Sent from a phone or tablet", "Отправлено с телефона или планшета", "Надіслано з телефона або планшета");
+    show.slides = items;
+    show.saveSideShow(L("Saving the slide show...", "Сохранение слайд-шоу...", "Збереження слайд-шоу..."), this, QList<int>());
+
+    loadSlideShows();
+    for (int i = 0; i < slideShows.size(); ++i)
+    {
+        if (slideShows.at(i).slideSwId == show.slideShowId)
+        {
+            ui->listWidgetSlideShow->setCurrentRow(i);
+            break;
+        }
+    }
+    lastImportedSlides = items.size();
+    lastImportedShowId = show.slideShowId;
     return true;
 }
 

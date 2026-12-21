@@ -6,6 +6,10 @@
 
 #include <QStringList>
 
+// The same for any list kept in the Settings table under its own type ("bibleOrder", ...).
+QStringList spItemOrder(const QString &type);
+void spSetItemOrder(const QString &type, const QStringList &ids);
+
 QStringList spSongbookOrder();
 void spSetSongbookOrder(const QStringList &ids);
 // Position of a songbook in the chosen order (smaller = higher in the list).

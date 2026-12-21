@@ -3,21 +3,36 @@
 #include <QSqlQuery>
 #include <QVariant>
 
-QStringList spSongbookOrder()
+QStringList spItemOrder(const QString &type)
 {
     QSqlQuery q;
-    if (q.exec(QStringLiteral("SELECT sets FROM Settings WHERE type = 'songbookOrder'")) && q.next())
+    q.prepare(QStringLiteral("SELECT sets FROM Settings WHERE type = ?"));
+    q.addBindValue(type);
+    if (q.exec() && q.next())
         return q.value(0).toString().split(QLatin1Char(','), Qt::SkipEmptyParts);
     return QStringList();
 }
 
-void spSetSongbookOrder(const QStringList &ids)
+void spSetItemOrder(const QString &type, const QStringList &ids)
 {
     QSqlQuery q;
-    q.exec(QStringLiteral("DELETE FROM Settings WHERE type = 'songbookOrder'"));
-    q.prepare(QStringLiteral("INSERT INTO Settings (type, sets) VALUES ('songbookOrder', ?)"));
+    q.prepare(QStringLiteral("DELETE FROM Settings WHERE type = ?"));
+    q.addBindValue(type);
+    q.exec();
+    q.prepare(QStringLiteral("INSERT INTO Settings (type, sets) VALUES (?, ?)"));
+    q.addBindValue(type);
     q.addBindValue(ids.join(QLatin1Char(',')));
     q.exec();
+}
+
+QStringList spSongbookOrder()
+{
+    return spItemOrder(QStringLiteral("songbookOrder"));
+}
+
+void spSetSongbookOrder(const QStringList &ids)
+{
+    spSetItemOrder(QStringLiteral("songbookOrder"), ids);
 }
 
 int spSongbookRank(const QString &id, const QStringList &order, int fallback)

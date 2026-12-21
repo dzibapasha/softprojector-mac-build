@@ -44,6 +44,7 @@ public slots:
     bool isAnnounceValid();
     Announcement getAnnouncement();
     void setAnnouncementFromHistory(Announcement &announce);
+    void addNewAnnouncement(Announcement announce);
 
 protected:
     virtual void changeEvent(QEvent *e);
@@ -53,7 +54,6 @@ private slots:
     void announceViewRowChanged(const QModelIndex &current, const QModelIndex &previous);
     void setAnnounceList();
     void setPreview(Announcement announce);
-    void addNewAnnouncement(Announcement announce);
     void updateAnnouncement();
     void sendToProjector();
     void on_pushButtonLive_clicked();
