@@ -1,0 +1,5 @@
+<RCC>
+    <qresource prefix="/remote">
+        <file alias="index.html">remote/index.html</file>
+    </qresource>
+</RCC>

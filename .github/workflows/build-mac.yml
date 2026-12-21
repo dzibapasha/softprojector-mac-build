@@ -1,0 +1,89 @@
+name: Build SoftProjector for macOS
+
+on:
+  workflow_dispatch:      # ручной запуск кнопкой "Run workflow"
+  push:
+    branches: [ main, master ]
+
+jobs:
+  build:
+    runs-on: macos-14     # Mac на чипе Apple Silicon (arm64)
+    steps:
+      - uses: actions/checkout@v4
+
+      # Tests the macOS PDF engine used by the presentation import. Needs no Qt, so it runs first.
+      - name: PDF engine test
+        continue-on-error: true
+        run: |
+          python3 tools/make_test_pdf.py /tmp/test.pdf
+          clang++ -std=c++17 -x objective-c++ src/sources/pdfrender_mac.mm -x c++ tools/pdfrender_test.cpp \
+            -framework CoreGraphics -framework Foundation -o /tmp/pdftest
+          /tmp/pdftest /tmp/test.pdf 2>&1 | tee pdf-test.log
+
+      - name: Install Qt 6
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.*'
+          modules: 'qtmultimedia'
+          cache: true
+
+      - name: Build
+        working-directory: src
+        run: |
+          qmake softProjector.pro CONFIG+=release
+          make -j4 2>&1 | tee ../build.log
+
+      - name: Package .app
+        working-directory: src
+        run: |
+          APP=mac_build/bin/SoftProjector.app
+          macdeployqt "$APP" -qmldir=qml -codesign=-
+          # переводы программа ищет рядом с исполняемым файлом
+          mkdir -p "$APP/Contents/MacOS/translations"
+          cp translations/*.qm "$APP/Contents/MacOS/translations/"
+          ditto -c -k --keepParent "$APP" ../SoftProjector-mac-arm64.zip
+
+      - name: Upload app
+        uses: actions/upload-artifact@v4
+        with:
+          name: SoftProjector-mac-arm64
+          path: SoftProjector-mac-arm64.zip
+
+      # Starts a COPY of the app without a screen and checks the web remote.
+      # A failure here does not fail the build; it only writes a report (artifact "smoke-test").
+      - name: Smoke test of the web remote
+        continue-on-error: true
+        timeout-minutes: 5
+        run: |
+          rm -rf /tmp/smoke && mkdir -p /tmp/smoke
+          cp -R src/mac_build/bin/SoftProjector.app /tmp/smoke/SoftProjector.app
+          APP=/tmp/smoke/SoftProjector.app
+          export SOFTPROJECTOR_REMOTE_TEST_PIN=123456 QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software
+          "$APP/Contents/MacOS/SoftProjector" > smoke-app.log 2>&1 &
+          APP_PID=$!
+          for i in $(seq 1 60); do
+            curl -s -o /dev/null http://127.0.0.1:8765/ && break
+            sleep 1
+          done
+          sqlite3 "$APP/Contents/MacOS/spData.sqlite" "INSERT INTO Songbooks(name,info) VALUES('Test',''); INSERT INTO Songs(songbook_id,number,title,song_text) VALUES(1,7,'Тестовая песня','Куплет 1'||char(10)||'Первая строка'||char(10)||'Вторая строка'||char(10)||'Припев'||char(10)||'Слова припева');"
+          python3 tools/remote_smoke_test.py http://127.0.0.1:8765 123456 2>&1 | tee smoke-result.log
+          kill $APP_PID || true
+
+      - name: Upload smoke test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-test
+          path: |
+            smoke-result.log
+            smoke-app.log
+            pdf-test.log
+          if-no-files-found: ignore
+
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: build.log
+          if-no-files-found: ignore
