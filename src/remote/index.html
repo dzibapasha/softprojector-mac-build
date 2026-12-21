@@ -47,24 +47,27 @@ input{font:inherit;color:inherit}
 .tab{flex:1;min-height:46px;border:1px solid var(--line);background:var(--surface);border-radius:12px;
   font-weight:600;color:var(--muted)}
 .tab[aria-selected="true"]{background:var(--surface2);color:var(--text);border-color:#4b6379}
-.tab--view{display:none}
 
-main{min-height:0;display:grid;grid-template-columns:minmax(0,1fr);padding:10px 16px 0}
-.side,.songpane{min-height:0;display:flex;flex-direction:column}
-.songpane{display:none}
-#app[data-tab="view"] .side{display:none}
-#app[data-tab="view"] .songpane{display:flex}
-
-@media (min-width:860px){
-  main{grid-template-columns:minmax(330px,36%) minmax(0,1fr);gap:18px}
-  .songpane{display:flex!important}
-  .side{display:flex!important}
-  .tab--view{display:none!important}
-}
+/* Each tab has its own list ("nav") and its own opened item ("detail").
+   Tabs never switch by themselves; opening an item stays inside the same tab. */
+main{min-height:0;display:flex;flex-direction:column;padding:10px 16px 0}
+.pane{display:none;flex:1;min-height:0}
+#app[data-tab="bible"] #paneBible,#app[data-tab="songs"] #paneSongs,#app[data-tab="slides"] #paneSlides{display:grid}
+.pane{grid-template-columns:minmax(0,1fr)}
+.nav,.detail{min-height:0;display:flex;flex-direction:column}
+.backbtn{align-self:flex-start;margin-bottom:10px}
 @media (max-width:859px){
-  .tab--view{display:block}
-  .tab{font-size:14px;padding:0 4px;min-height:44px}
+  .pane[data-open="1"] .nav{display:none}
+  .pane:not([data-open="1"]) .detail{display:none}
 }
+@media (min-width:860px){
+  .pane{grid-template-columns:minmax(330px,36%) minmax(0,1fr);gap:18px}
+  .backbtn{display:none}
+}
+.livecard{border-color:var(--live)!important;background:var(--live-bg)!important}
+.livecard .item__meta{color:var(--live)}
+.lang{flex:none;min-height:36px;min-width:46px;border-radius:10px;border:1px solid var(--line);background:var(--bg);
+  font-size:14px;font-weight:700;color:var(--muted)}
 
 .scroll{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:16px}
 
@@ -187,42 +190,49 @@ button:disabled{opacity:.4}
       <div class="top__sub" id="topSub"></div>
     </div>
     <span class="top__net" id="topNet"></span>
+    <button class="lang" id="bLang" aria-label="Language"></button>
   </div>
   <div id="bannerBox"></div>
 
   <div>
     <div class="tabs" role="tablist" id="tabs">
-      <button class="tab" role="tab" data-tab="search" id="tabSearch"></button>
-      <button class="tab" role="tab" data-tab="plan" id="tabPlan"></button>
       <button class="tab" role="tab" data-tab="bible" id="tabBible"></button>
+      <button class="tab" role="tab" data-tab="songs" id="tabSongs"></button>
       <button class="tab" role="tab" data-tab="slides" id="tabSlides"></button>
-      <button class="tab tab--view" role="tab" data-tab="view" id="tabView"></button>
     </div>
   </div>
 
   <main>
-    <section class="side" id="side">
-      <div id="paneSearch" class="side__inner" style="display:flex;flex-direction:column;min-height:0;flex:1">
-        <input class="search" id="q" type="search" inputmode="search" autocomplete="off" autocorrect="off"
-               autocapitalize="off" spellcheck="false">
-        <div class="scroll" id="results"></div>
-      </div>
-      <div id="panePlan" class="side__inner" style="display:none;flex-direction:column;min-height:0;flex:1">
-        <div class="scroll" id="planList"></div>
-      </div>
-      <div id="paneSlides" class="side__inner" style="display:none;flex-direction:column;min-height:0;flex:1">
-        <div class="scroll" id="slidesList"></div>
-      </div>
-      <div id="paneBible" class="side__inner" style="display:none;flex-direction:column;min-height:0;flex:1">
+    <section class="pane" id="paneBible">
+      <div class="nav">
         <input class="search" id="bq" type="search" inputmode="search" autocomplete="off" autocorrect="off"
                autocapitalize="off" spellcheck="false">
         <div class="scroll" id="bibleNav"></div>
       </div>
+      <div class="detail">
+        <button class="btn backbtn" id="backBible"></button>
+        <div class="scroll" id="bibleBox"></div>
+      </div>
     </section>
-    <section class="songpane" id="songpane">
-      <div class="scroll" id="songBox"></div>
-      <div class="scroll" id="bibleBox" hidden></div>
-      <div class="scroll" id="slidesBox" hidden></div>
+    <section class="pane" id="paneSongs">
+      <div class="nav">
+        <input class="search" id="q" type="search" inputmode="search" autocomplete="off" autocorrect="off"
+               autocapitalize="off" spellcheck="false">
+        <div class="scroll" id="results"></div>
+      </div>
+      <div class="detail">
+        <button class="btn backbtn" id="backSong"></button>
+        <div class="scroll" id="songBox"></div>
+      </div>
+    </section>
+    <section class="pane" id="paneSlides">
+      <div class="nav">
+        <div class="scroll" id="slidesList"></div>
+      </div>
+      <div class="detail">
+        <button class="btn backbtn" id="backSlides"></button>
+        <div class="scroll" id="slidesBox"></div>
+      </div>
     </section>
   </main>
 
@@ -244,6 +254,7 @@ button:disabled{opacity:.4}
 /* ================= тексты ================= */
 const I18N = {
   ru: {
+    tSongs:'Песни', songbooks:'Сборники', allBooks:'‹ Сборники', toList:'‹ К списку', toBooks:'‹ К книгам', toShows:'‹ К презентациям', nowLive:'Сейчас на экране', noSongs:'Песен пока нет. Добавьте сборник в программе на компьютере.', songsN:'песен: {n}', qHint2:'Выберите сборник или введите номер или слова песни.',
     pinTitle:'Введите PIN-код', pinHint:'PIN показан в программе на компьютере, в меню «Веб-пульт».',
     pinGo:'Войти', pinWrong:'Неверный PIN-код', pinBlocked:'Слишком много попыток. Подождите минуту.',
     tSearch:'Поиск', tPlan:'План', tSong:'Песня', tBible:'Библия', tVerses:'Стихи', tSlides:'Слайды',
@@ -270,6 +281,7 @@ const I18N = {
     errGeneric:'Не получилось. Попробуйте ещё раз.', notFound:'Песня не найдена'
   },
   uk: {
+    tSongs:'Пісні', songbooks:'Збірники', allBooks:'‹ Збірники', toList:'‹ До списку', toBooks:'‹ До книг', toShows:'‹ До презентацій', nowLive:'Зараз на екрані', noSongs:'Пісень поки немає. Додайте збірник у програмі на комп’ютері.', songsN:'пісень: {n}', qHint2:'Оберіть збірник або введіть номер чи слова пісні.',
     pinTitle:'Введіть PIN-код', pinHint:'PIN показано в програмі на комп’ютері, у меню «Веб-пульт».',
     pinGo:'Увійти', pinWrong:'Невірний PIN-код', pinBlocked:'Забагато спроб. Зачекайте хвилину.',
     tSearch:'Пошук', tPlan:'План', tSong:'Пісня', tBible:'Біблія', tVerses:'Вірші', tSlides:'Слайди',
@@ -296,6 +308,7 @@ const I18N = {
     errGeneric:'Не вийшло. Спробуйте ще раз.', notFound:'Пісню не знайдено'
   },
   en: {
+    tSongs:'Songs', songbooks:'Songbooks', allBooks:'‹ Songbooks', toList:'‹ Back to list', toBooks:'‹ Back to books', toShows:'‹ Back to presentations', nowLive:'Now on screen', noSongs:'No songs yet. Add a songbook in the program on the computer.', songsN:'{n} songs', qHint2:'Pick a songbook, or type a song number or words.',
     pinTitle:'Enter PIN', pinHint:'The PIN is shown in the program on the computer, in the “Web remote” menu.',
     pinGo:'Sign in', pinWrong:'Wrong PIN', pinBlocked:'Too many attempts. Wait a minute.',
     tSearch:'Search', tPlan:'Plan', tSong:'Song', tBible:'Bible', tVerses:'Verses', tSlides:'Slides',
@@ -323,7 +336,10 @@ const I18N = {
   }
 };
 const nl = (navigator.language || 'ru').toLowerCase();
-const LANG = nl.startsWith('uk') ? 'uk' : nl.startsWith('en') ? 'en' : 'ru';
+const LANGS = ['ru', 'uk', 'en'];
+let savedLang = '';
+try { savedLang = localStorage.getItem('sp_lang') || ''; } catch (_) {}
+const LANG = LANGS.includes(savedLang) ? savedLang : nl.startsWith('uk') ? 'uk' : nl.startsWith('en') ? 'en' : 'ru';
 document.documentElement.lang = LANG;
 const T = (k, v) => {
   let s = (I18N[LANG][k] ?? I18N.ru[k] ?? k);
@@ -357,9 +373,13 @@ let rev = 0;
 let state = null;
 let online = true;
 let authOpen = false;
-let tab = 'search';
-let viewSong = null;      // {source:'db'|'plan', id, index, number, book, title, notes, verses:[{label,text}]}
-let viewKind = 'none';    // what the right-hand pane shows: 'song' | 'bible' | 'none'
+let tab = ['bible', 'songs', 'slides'].includes(store.get('sp_tab')) ? store.get('sp_tab') : 'songs';
+const opened = { bible: false, songs: false, slides: false };   // is an item open inside the tab
+let viewSong = null;      // {id, number, book, title, notes, verses:[{label,text}]}
+let songbooks = null;     // [{id, name, count}]
+let curBook = null;       // the songbook being browsed
+let bookSongs = null;     // songs of curBook
+let liveSongId = 0;
 let bible = { books: null, name: '', book: null };
 let bview = null;         // {book, chapter, chapters, verses:[{n,text}], focus}
 let multi = false;
@@ -370,7 +390,6 @@ let sview = null;         // {id, name, count}
 const thumbCache = new Map();
 let lastSlideSig = '';
 let bseq = 0;
-let planSig = '';
 let searchSeq = 0;
 let pollTimer = null;
 let toastTimer = null;
@@ -432,27 +451,13 @@ function setOnline(v) {
 }
 
 /* ================= рендер ================= */
-function syncPlanIndex() {
-  // The operator may reorder or delete plan items while a plan song is open here.
-  if (!viewSong || viewSong.source !== 'plan' || !state || !state.plan) return;
-  const plan = state.plan;
-  const at = plan[viewSong.index];
-  if (at && at.type === 'song' && at.songId === viewSong.id) return;
-  let best = -1;
-  plan.forEach((p, i) => {
-    if (p.type === 'song' && p.songId === viewSong.id && (best < 0 || Math.abs(i - viewSong.index) < Math.abs(best - viewSong.index))) best = i;
-  });
-  if (best >= 0) viewSong.index = best;
-  else { viewSong.source = 'db'; if (viewKind === 'song') renderSong(); }   // no longer in the plan: use the song database
-}
-
 function applyState(s) {
   state = s;
   if (s.rev) rev = s.rev;
-  syncPlanIndex();
   renderTop(); renderBanner(); renderDock();
-  const sig = JSON.stringify([s.plan, s.planCurrent]);
-  if (sig !== planSig) { planSig = sig; renderPlan(); }
+  const l = s.live || {};
+  const sid = l.type === 'song' ? (l.songId || 0) : 0;
+  if (sid !== liveSongId) { liveSongId = sid; renderLiveCard(); }
   markLiveVerse();
   markBible();
   markSlides();
@@ -500,85 +505,106 @@ function renderDock() {
 function renderTabs() {
   $('#app').dataset.tab = tab;
   for (const b of document.querySelectorAll('.tab')) b.setAttribute('aria-selected', String(b.dataset.tab === tab));
-  const sideTab = ['plan', 'bible', 'slides'].includes(tab) ? tab : 'search';
-  $('#paneSearch').style.display = sideTab === 'search' ? 'flex' : 'none';
-  $('#panePlan').style.display = sideTab === 'plan' ? 'flex' : 'none';
-  $('#paneBible').style.display = sideTab === 'bible' ? 'flex' : 'none';
-  $('#paneSlides').style.display = sideTab === 'slides' ? 'flex' : 'none';
+  $('#paneBible').dataset.open = opened.bible ? '1' : '0';
+  $('#paneSongs').dataset.open = opened.songs ? '1' : '0';
+  $('#paneSlides').dataset.open = opened.slides ? '1' : '0';
 }
 
 function setTab(t) {
-  tab = t; renderTabs();
+  tab = t; store.set('sp_tab', t); renderTabs();
   if (t === 'bible') loadBooks();
   if (t === 'slides') loadSlides();
+  if (t === 'songs') loadSongbooks(true);   // re-read: a songbook may have been added on the computer
 }
 
-const isNarrow = () => window.matchMedia('(max-width: 859px)').matches;
+function setOpen(t, v) { opened[t] = v; renderTabs(); }
 
-// The right-hand pane shows either a song or a Bible chapter.
-function renderView() {
-  $('#songBox').hidden = viewKind === 'bible' || viewKind === 'slides';
-  $('#bibleBox').hidden = viewKind !== 'bible';
-  $('#slidesBox').hidden = viewKind !== 'slides';
-  $('#tabView').textContent = viewKind === 'bible' ? T('tVerses') : viewKind === 'slides' ? T('tSlides') : T('tSong');
-  if (viewKind === 'bible') renderBible(); else if (viewKind === 'slides') renderSlides(); else renderSong();
-}
-
-/* ----- поиск ----- */
+/* ----- песни: сборники, список, поиск ----- */
 function songRow(s) {
-  const open = () => openDbSong(s.id);
   return h('div', { class: 'row' },
-    h('button', { class: 'item', onclick: open },
+    h('button', { class: 'item' + (viewSong && viewSong.id === s.id ? ' item--selected' : ''), 'data-song': s.id, onclick: () => openDbSong(s.id) },
       h('span', { class: 'num', text: s.number > 0 ? String(s.number) : '' }),
       h('span', { class: 'item__body' },
         h('div', { class: 'item__title', text: s.title }),
-        h('div', { class: 'item__meta', text: s.book || '' }))),
-    h('button', { class: 'add', text: T('addPlan'), onclick: () => addToPlan(s.id) }));
+        h('div', { class: 'item__meta', text: curBook ? '' : (s.book || '') }))));
+}
+
+function liveCard() {
+  const l = state && state.live;
+  if (!l || l.type !== 'song' || !l.songId) return null;
+  return h('div', { class: 'row', id: 'liveCard' },
+    h('button', { class: 'item livecard', onclick: () => openDbSong(l.songId) },
+      h('span', { class: 'item__body' },
+        h('div', { class: 'item__title', text: l.title || '' }),
+        h('div', { class: 'item__meta', text: T('nowLive') }))));
+}
+function renderLiveCard() {
+  const old = document.getElementById('liveCard');
+  const card = liveCard();
+  if (old) { if (card) old.replaceWith(card); else old.remove(); }
+  else if (card && !$('#q').value.trim()) $('#results').prepend(card);
+}
+
+async function loadSongbooks(force) {
+  if (songbooks && !force) { if (!$('#q').value.trim()) renderSongsNav(); return; }
+  try {
+    const r = await api('/api/songbooks');
+    songbooks = r.books || [];
+    if (!$('#q').value.trim()) renderSongsNav();
+  } catch (e) { if (!authErr(e)) toast(T('errGeneric')); }
+}
+
+async function openBook(b) {
+  curBook = b; bookSongs = null;
+  renderSongsNav();
+  try {
+    const r = await api('/api/songs?book=' + b.id);
+    if (curBook !== b) return;
+    bookSongs = r.results || [];
+    renderSongsNav();
+    $('#results').scrollTop = 0;
+  } catch (e) { if (!authErr(e)) toast(T('errGeneric')); }
+}
+
+function renderSongsNav() {
+  const box = $('#results');
+  box.replaceChildren();
+  const card = liveCard();
+  if (card) box.append(card);
+  if (curBook) {
+    box.append(h('div', { class: 'crumb' },
+      h('button', { class: 'btn', text: T('allBooks'), onclick: () => { curBook = null; bookSongs = null; renderSongsNav(); } }),
+      h('div', { class: 'crumb__title', text: curBook.name })));
+    if (bookSongs) for (const x of bookSongs) box.append(songRow(x));
+    return;
+  }
+  if (!songbooks) { box.append(h('div', { class: 'hint', text: T('qHint2') })); return; }
+  if (!songbooks.length) { box.append(h('div', { class: 'hint', text: T('noSongs') })); return; }
+  box.append(h('div', { class: 'hint', text: T('qHint2') }));
+  for (const b of songbooks) {
+    box.append(h('div', { class: 'row' },
+      h('button', { class: 'item', onclick: () => openBook(b) },
+        h('span', { class: 'item__body' },
+          h('div', { class: 'item__title', text: b.name }),
+          h('div', { class: 'item__meta', text: T('songsN', { n: b.count }) })))));
+  }
 }
 
 async function doSearch() {
   const q = $('#q').value.trim();
   const box = $('#results');
   const seq = ++searchSeq;
-  if (!q) { box.replaceChildren(h('div', { class: 'hint', text: T('qHint') })); return; }
+  if (!q) { renderSongsNav(); return; }
   try {
     const r = await api('/api/songs?q=' + encodeURIComponent(q));
     if (seq !== searchSeq) return;
     box.replaceChildren();
     if (!r.results.length) box.append(h('div', { class: 'hint', text: T('noResults') }));
-    for (const s of r.results) box.append(songRow(s));
-  } catch (e) {
-    if (e.status === 401 || e.status === 429) showAuth('');
-  }
+    for (const x of r.results) box.append(songRow(x));
+  } catch (e) { authErr(e); }
 }
 let qTimer = null;
 function onQuery() { clearTimeout(qTimer); qTimer = setTimeout(doSearch, 250); }
-
-/* ----- план ----- */
-function renderPlan() {
-  const box = $('#planList');
-  box.replaceChildren();
-  const plan = (state && state.plan) || [];
-  if (!plan.length) { box.append(h('div', { class: 'hint', text: T('planEmpty') })); return; }
-  plan.forEach((p, i) => {
-    const isSong = p.type === 'song';
-    const canShow = isSong || p.type === 'bible' || p.type === 'announce' || p.type === 'slideshow';
-    const cur = state.planCurrent === i;
-    const click = () => {
-      if (isSong) openPlanSong(i);
-      else if (canShow) confirmShow(p.name, () => cmd({ cmd: 'plan_go', index: i }));
-    };
-    box.append(h('div', { class: 'row' },
-      h('button', { class: 'item' + (cur ? ' item--selected' : ''), disabled: !isSong && !canShow, onclick: click },
-        isSong
-          ? h('span', { class: 'num', text: p.number > 0 ? String(p.number) : '' })
-          : h('span', { class: 'tag', text: T('t_' + p.type) }),
-        h('span', { class: 'item__body' },
-          h('div', { class: 'item__title', text: p.name }),
-          (!isSong && !canShow) ? h('div', { class: 'item__meta', text: T('operatorOnly') })
-                                : (isSong && p.book ? h('div', { class: 'item__meta', text: p.book }) : null)))));
-  });
-}
 
 /* ----- песня ----- */
 function renderSong() {
@@ -586,13 +612,11 @@ function renderSong() {
   box.replaceChildren();
   if (!viewSong) { box.append(h('div', { class: 'hint', text: T('pickSong') })); return; }
   const s = viewSong;
-  const meta = [s.number > 0 ? '№ ' + s.number : '', s.book, s.source === 'plan' ? T('fromPlan') : ''].filter(Boolean).join(' · ');
+  const meta = [s.number > 0 ? '№ ' + s.number : '', s.book].filter(Boolean).join(' · ');
   const head = h('div', { class: 'song__head' },
     h('h1', { class: 'song__title', text: s.title }),
     h('div', { class: 'song__meta', text: meta }),
-    s.notes ? h('div', { class: 'song__notes', text: s.notes }) : null,
-    s.source === 'db' ? h('div', { class: 'song__actions' },
-      h('button', { class: 'btn', text: T('addPlan'), onclick: () => addToPlan(s.id) })) : null);
+    s.notes ? h('div', { class: 'song__notes', text: s.notes }) : null);
   box.append(head);
   s.verses.forEach((v, i) => {
     box.append(h('button', { class: 'verse', 'data-i': i, onclick: () => showVerse(i) },
@@ -622,33 +646,23 @@ function markLiveVerse() {
   }
 }
 
-async function loadSong(path, source, index) {
+async function openDbSong(id) {
   try {
-    const r = await api(path);
-    viewSong = { source, index, id: r.id, number: r.number, book: r.book, title: r.title, notes: r.notes, verses: r.verses };
-    viewKind = 'song';
-    renderView();
-    if (isNarrow()) setTab('view');
+    const r = await api('/api/song?id=' + id);
+    viewSong = { id: r.id, number: r.number, book: r.book, title: r.title, notes: r.notes, verses: r.verses };
+    renderSong();
+    setOpen('songs', true);
     $('#songBox').scrollTop = 0;
+    for (const el of document.querySelectorAll('#results .item[data-song]'))
+      el.classList.toggle('item--selected', Number(el.dataset.song) === id);
   } catch (e) {
-    if (e.status === 401 || e.status === 429) showAuth('');
-    else toast(e.status === 404 ? T('notFound') : T('errGeneric'));
+    if (!authErr(e)) toast(e.status === 404 ? T('notFound') : T('errGeneric'));
   }
 }
-const openDbSong = id => loadSong('/api/song?id=' + id, 'db');
-const openPlanSong = i => loadSong('/api/song?plan=' + i, 'plan', i);
 
 async function showVerse(i) {
   if (!viewSong) return;
-  const body = viewSong.source === 'plan'
-    ? { cmd: 'song', source: 'plan', index: viewSong.index, verse: i }
-    : { cmd: 'song', source: 'db', id: viewSong.id, verse: i };
-  await cmd(body);
-}
-
-async function addToPlan(id) {
-  const r = await cmd({ cmd: 'plan_add', id });
-  if (r && r.ok) toast(T('added'));
+  await cmd({ cmd: 'song', source: 'db', id: viewSong.id, verse: i });
 }
 
 /* ----- Библия ----- */
@@ -721,9 +735,8 @@ async function openChapter(book, chapter, focus = 0) {
     const r = await api('/api/bible/chapter?book=' + encodeURIComponent(book) + '&chapter=' + chapter);
     bview = { book: r.book, chapter: r.chapter, chapters: r.chapters, verses: r.verses, focus: focus || 0 };
     mr = null;
-    viewKind = 'bible';
-    renderView();
-    if (isNarrow()) setTab('view');
+    renderBible();
+    setOpen('bible', true);
     const f = focus > 0 ? document.querySelector('#bibleBox [data-n="' + focus + '"]') : null;
     if (f) f.scrollIntoView({ block: 'center' }); else $('#bibleBox').scrollTop = 0;
   } catch (e) { if (!authErr(e)) toast(e.status === 404 ? T('notFound') : T('errGeneric')); }
@@ -748,7 +761,7 @@ function renderBible() {
   }
   box.append(h('div', { class: 'multibar', id: 'multibar', hidden: true },
     h('button', { class: 'btn btn--primary', id: 'mShow', onclick: showRange }),
-    h('button', { class: 'btn', id: 'mPlan', text: T('addPlan'), onclick: planRange })));
+  ));
   markBible();
 }
 
@@ -766,14 +779,8 @@ async function showRange() {
   if (!bview || !mr) return;
   await cmd({ cmd: 'bible', book: bview.book, chapter: bview.chapter, from: mr.a, to: mr.b });
 }
-async function planRange() {
-  if (!bview || !mr) return;
-  const r = await cmd({ cmd: 'bible_plan_add', book: bview.book, chapter: bview.chapter, from: mr.a, to: mr.b });
-  if (r && r.ok) toast(T('added'));
-}
-
 function markBible() {
-  if (viewKind !== 'bible' || !bview) return;
+  if (!bview) return;
   const l = state && state.live;
   const liveHere = !!(l && l.type === 'bible' && l.visible && l.title === bview.book + ' ' + bview.chapter);
   const sel = liveHere ? l.sel : [];
@@ -809,7 +816,8 @@ async function loadSlides() {
 function renderSlidesList() {
   const box = $('#slidesList');
   box.replaceChildren();
-  if (!slides || !slides.length) { box.append(h('div', { class: 'hint', text: T('slidesEmpty') })); return; }
+  if (!slides) return;
+  if (!slides.length) { box.append(h('div', { class: 'hint', text: T('slidesEmpty') })); return; }
   for (const x of slides) {
     box.append(h('div', { class: 'row' },
       h('button', { class: 'item' + (sview && sview.id === x.id ? ' item--selected' : ''), onclick: () => openSlides(x) },
@@ -822,10 +830,9 @@ function renderSlidesList() {
 
 function openSlides(x) {
   sview = { id: x.id, name: x.name, count: x.count };
-  viewKind = 'slides';
-  renderView();
+  renderSlides();
   renderSlidesList();
-  if (isNarrow()) setTab('view');
+  setOpen('slides', true);
   $('#slidesBox').scrollTop = 0;
 }
 
@@ -888,7 +895,7 @@ function tapSlide(i, forceLoad) {
 }
 
 function markSlides() {
-  if (viewKind !== 'slides' || !sview) return;
+  if (!sview) return;
   const l = state && state.live;
   const here = slidesLive() && l.visible;
   let liveEl = null;
@@ -927,7 +934,7 @@ function showAuth(msg) {
     try {
       const r = await api('/api/state?rev=0');
       store.set('sp_pin', pin);
-      authOpen = false; closeOverlay(); rev = 0; applyState(r); setOnline(true); poll();
+      authOpen = false; closeOverlay(); rev = 0; applyState(r); setOnline(true); poll(); setTab(tab);
     } catch (e) {
       if (e.status === 429) err.textContent = T('pinBlocked');
       else if (e.status === 401) err.textContent = T('pinWrong');
@@ -954,11 +961,13 @@ function toast(msg) {
 
 /* ================= запуск ================= */
 function init() {
-  $('#tabSearch').textContent = T('tSearch');
-  $('#tabPlan').textContent = T('tPlan');
   $('#tabBible').textContent = T('tBible');
+  $('#tabSongs').textContent = T('tSongs');
   $('#tabSlides').textContent = T('tSlides');
-  $('#tabView').textContent = T('tSong');
+  $('#backBible').textContent = T('toBooks');
+  $('#backSong').textContent = T('toList');
+  $('#backSlides').textContent = T('toShows');
+  $('#bLang').textContent = LANG === 'uk' ? 'UA' : LANG.toUpperCase();
   $('#bq').placeholder = T('bqPlaceholder');
   $('#q').placeholder = T('qPlaceholder');
   $('#bPrev').textContent = '‹ ' + T('back');
@@ -972,6 +981,14 @@ function init() {
     if (b) setTab(b.dataset.tab);
   });
   $('#q').addEventListener('input', onQuery);
+  $('#backBible').addEventListener('click', () => setOpen('bible', false));
+  $('#backSong').addEventListener('click', () => setOpen('songs', false));
+  $('#backSlides').addEventListener('click', () => setOpen('slides', false));
+  $('#bLang').addEventListener('click', () => {
+    const next = LANGS[(LANGS.indexOf(LANG) + 1) % LANGS.length];
+    store.set('sp_lang', next);
+    location.reload();
+  });
   $('#bq').addEventListener('input', onBibleQuery);
   $('#bPrev').addEventListener('click', () => cmd({ cmd: 'prev' }));
   $('#bNext').addEventListener('click', () => cmd({ cmd: 'next' }));
@@ -979,9 +996,9 @@ function init() {
   $('#bShow').addEventListener('click', () => cmd({ cmd: 'show' }));
   document.addEventListener('visibilitychange', () => { if (!document.hidden && !authOpen) poll(); });
 
-  renderTabs(); renderTop(); renderBanner(); renderDock(); renderView();
-  $('#results').append(h('div', { class: 'hint', text: T('qHint') }));
-  if (!pin) showAuth(''); else poll();
+  renderTabs(); renderTop(); renderBanner(); renderDock();
+  renderSong(); renderBible(); renderSlides(); renderSongsNav(); renderBibleNav(); renderSlidesList();
+  if (!pin) showAuth(''); else { poll(); setTab(tab); }
 }
 init();
 })();

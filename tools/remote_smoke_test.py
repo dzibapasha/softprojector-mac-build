@@ -37,6 +37,13 @@ check("unchanged state answers 'same'", code == 200 and same.get("same") is True
 
 code, r = call("/api/songs?q=7")
 check("search by number", code == 200 and any(x["number"] == 7 for x in r.get("results", [])), r)
+
+code, r = call("/api/songbooks")
+books = r.get("books", []) if isinstance(r, dict) else []
+check("songbooks list", code == 200 and any(b.get("count", 0) >= 1 for b in books), r)
+if books:
+    code, r = call("/api/songs?book=%d" % books[0]["id"])
+    check("songs of a songbook", code == 200 and len(r.get("results", [])) == books[0]["count"], r)
 code, r = call("/api/songs?q=" + urllib.request.quote("тестовая"))
 check("search by title (case-insensitive, Cyrillic)", code == 200 and len(r.get("results", [])) >= 1, r)
 code, r = call("/api/songs?q=" + urllib.request.quote("слова припева"))

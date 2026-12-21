@@ -6,7 +6,9 @@
 //  Endpoints (all answers are JSON, except the page itself):
 //    GET  /                  the control page for the tablet (no PIN needed, it contains no data)
 //    GET  /api/state?rev=N   what is on the screen and the service plan
-//    GET  /api/songs?q=...   search songs by number, title or lyrics
+//    GET  /api/songbooks     list of songbooks with the number of songs in each
+//    GET  /api/songs?q=...&book=ID   search songs by number, title or lyrics;
+//                            with "book" and no "q": every song of that songbook
 //    GET  /api/song?id=N     one song split into verses  (or ?plan=N for a song from the plan)
 //    POST /api/cmd           a command: next, prev, show, clear, song, plan_add, plan_go
 //  Every /api request must carry the PIN in the X-Pin header.
@@ -534,7 +536,14 @@ void RemoteServer::handleRequest(QTcpSocket *s, const Request &req)
         QString q = req.query.queryItemValue(QStringLiteral("q"), QUrl::FullyDecoded).trimmed();
         if (q.length() > 100)
             q.truncate(100);
-        respondJson(s, 200, searchSongs(q));
+        const int book = req.query.queryItemValue(QStringLiteral("book")).toInt();
+        respondJson(s, 200, searchSongs(q, book));
+        return;
+    }
+
+    if (isGet && req.path == QLatin1String("/api/songbooks"))
+    {
+        respondJson(s, 200, listSongbooks());
         return;
     }
 
@@ -748,7 +757,7 @@ void RemoteServer::ensureIndex()
     if (cq.exec(QStringLiteral("SELECT total_changes()")) && cq.next())
         changes = cq.value(0).toLongLong();
 
-    if (!m_index.isEmpty() && changes == m_indexChanges && now - m_indexBuiltAt < 60000)
+    if (!m_index.isEmpty() && changes == m_indexChanges && now - m_indexBuiltAt < 15000)
         return;
 
     m_index.clear();
@@ -769,6 +778,7 @@ void RemoteServer::ensureIndex()
             SongIndexEntry e;
             e.id = sq.value(0).toInt();
             e.book = books.value(sq.value(1).toString());
+            e.bookId = sq.value(1).toInt();
             e.number = sq.value(2).toInt();
             e.title = sq.value(3).toString();
             e.titleN = normalizeForSearch(e.title);
@@ -781,14 +791,14 @@ void RemoteServer::ensureIndex()
     m_indexBuiltAt = now;
 }
 
-QJsonObject RemoteServer::searchSongs(const QString &query)
+QJsonObject RemoteServer::searchSongs(const QString &query, int bookId)
 {
     QJsonObject out;
     out.insert(QStringLiteral("ok"), true);
     QJsonArray results;
 
     const QString qn = normalizeForSearch(query).trimmed();
-    if (qn.isEmpty())
+    if (qn.isEmpty() && bookId <= 0)
     {
         out.insert(QStringLiteral("results"), results);
         out.insert(QStringLiteral("total"), 0);
@@ -813,7 +823,14 @@ QJsonObject RemoteServer::searchSongs(const QString &query)
         const SongIndexEntry &e = m_index.at(i);
         int score = -1;
 
-        if (isNumber && e.number == wantedNumber)
+        if (bookId > 0 && e.bookId != bookId)
+            continue;
+
+        if (qn.isEmpty())
+        {
+            score = 0; // the whole songbook is listed, in number order
+        }
+        else if (isNumber && e.number == wantedNumber)
         {
             score = 0; // exact song number
         }
@@ -856,7 +873,7 @@ QJsonObject RemoteServer::searchSongs(const QString &query)
         return x.title < y.title;
     });
 
-    const int limit = 60;
+    const int limit = (qn.isEmpty() || bookId > 0) ? 5000 : 60;
     for (int i = 0; i < hits.size() && i < limit; ++i)
     {
         const SongIndexEntry &e = m_index.at(hits.at(i).index);
@@ -870,6 +887,39 @@ QJsonObject RemoteServer::searchSongs(const QString &query)
 
     out.insert(QStringLiteral("results"), results);
     out.insert(QStringLiteral("total"), int(hits.size()));
+    return out;
+}
+
+QJsonObject RemoteServer::listSongbooks()
+{
+    ensureIndex();
+
+    QHash<int, int> counts;
+    QHash<int, QString> names;
+    for (const SongIndexEntry &e : std::as_const(m_index))
+    {
+        counts[e.bookId] += 1;
+        names.insert(e.bookId, e.book);
+    }
+
+    QList<int> ids = counts.keys();
+    std::sort(ids.begin(), ids.end(), [&names](int a, int b) {
+        return QString::localeAwareCompare(names.value(a), names.value(b)) < 0;
+    });
+
+    QJsonArray books;
+    for (int id : std::as_const(ids))
+    {
+        QJsonObject b;
+        b.insert(QStringLiteral("id"), id);
+        b.insert(QStringLiteral("name"), names.value(id));
+        b.insert(QStringLiteral("count"), counts.value(id));
+        books.append(b);
+    }
+
+    QJsonObject out;
+    out.insert(QStringLiteral("ok"), true);
+    out.insert(QStringLiteral("books"), books);
     return out;
 }
 

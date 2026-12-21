@@ -87,6 +87,7 @@ private:
     {
         int id;
         int number;
+        int bookId;
         QString book;
         QString title;
         QString titleN;   // normalized title, for searching
@@ -111,7 +112,8 @@ private:
     void markSeen(const QString &ip);
 
     QJsonObject buildState();
-    QJsonObject searchSongs(const QString &query);
+    QJsonObject searchSongs(const QString &query, int bookId = 0);
+    QJsonObject listSongbooks();
     void ensureIndex();
 
     void respond(QTcpSocket *s, int code, const QByteArray &contentType,
