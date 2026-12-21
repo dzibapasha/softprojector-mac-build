@@ -678,6 +678,24 @@ void RemoteServer::handleRequest(QTcpSocket *s, const Request &req)
         return;
     }
 
+    // "Something is wrong" from a tablet: written to the program's log for the problem report.
+    if (isPost && req.path == QLatin1String("/api/report"))
+    {
+        const QJsonObject o = QJsonDocument::fromJson(req.body).object();
+        const QString text = o.value(QStringLiteral("text")).toString().left(2000).trimmed();
+        if (text.isEmpty())
+        {
+            respondError(s, 400, "Empty");
+            return;
+        }
+        m_sp->remoteTabletNote(ip, text + QStringLiteral(" | state: ")
+                               + QString::fromUtf8(QJsonDocument(m_sp->remoteState()).toJson(QJsonDocument::Compact)).left(600));
+        QJsonObject res;
+        res.insert(QStringLiteral("ok"), true);
+        respondJson(s, 200, res);
+        return;
+    }
+
     if (isPost && req.path == QLatin1String("/api/cmd"))
     {
         QJsonParseError parseError;

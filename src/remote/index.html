@@ -225,6 +225,7 @@ button:disabled{opacity:.4}
       <div class="top__sub" id="topSub"></div>
     </div>
     <span class="top__net" id="topNet"></span>
+    <button class="lang" id="bReport" aria-label="Report a problem">?</button>
     <button class="lang" id="bLang" aria-label="Language"></button>
   </div>
   <div id="bannerBox"></div>
@@ -304,6 +305,7 @@ button:disabled{opacity:.4}
 /* ================= тексты ================= */
 const I18N = {
   ru: {
+    rep:'Сообщить о проблеме', repHint:'Что не так? Опишите коротко: это запишется в журнал программы на компьютере, и оператор сможет отправить отчёт.', repSend:'Отправить', repDone:'Записано, спасибо!',
     mStart:'Начинается с', mContains:'Содержит', nsSearchHint2:'Откроется Google. Откройте сайт с песней, выделите слова и нажмите «Скопировать». Потом нажмите стрелку «Назад» — вы вернётесь сюда, и окно откроется само.',
     tAnn:'Объявления', annEmpty:'Объявлений пока нет. Их добавляет оператор на компьютере.', toAnn:'‹ К объявлениям', annPick:'Выберите объявление.', net:'Из интернета', nsTitle:'Новая песня из интернета', ns1:'1. Название песни или первая строчка', nsSearch:'Искать слова в интернете', nsSearchHint:'Откроется новая вкладка. Откройте сайт с песней, выделите слова, нажмите «Скопировать» и вернитесь на эту вкладку.', ns2:'2. Вставьте слова песни сюда', ns2Hint:'Нажмите и подержите палец в поле, затем «Вставить».', nsPaste:'Вставить', ns3:'3. Проверьте', nsName:'Название песни', nsSaveShow:'Сохранить и показать', nsSave:'Только сохранить', nsSaved:'Песня добавлена в сборник «{b}»', nsEmpty:'Сначала вставьте слова песни.', nsNotFound:'Такой песни нет в сборниках.', nsFind:'Найти «{q}» в интернете', nsQuery:' слова песни', nsVerses:'Куплетов и припевов: {n}',
     ot:'Ветхий Завет', nt:'Новый Завет', tSongs:'Песни', songbooks:'Сборники', allBooks:'‹ Сборники', toList:'‹ К списку', toBooks:'‹ К книгам', toShows:'‹ К презентациям', nowLive:'Сейчас на экране', noSongs:'Песен пока нет. Добавьте сборник в программе на компьютере.', songsN:'песен: {n}', qHint2:'Выберите сборник или введите номер или слова песни.',
@@ -333,6 +335,7 @@ const I18N = {
     errGeneric:'Не получилось. Попробуйте ещё раз.', notFound:'Песня не найдена'
   },
   uk: {
+    rep:'Повідомити про проблему', repHint:'Що не так? Опишіть коротко: це запишеться в журнал програми на комп’ютері, і оператор зможе надіслати звіт.', repSend:'Надіслати', repDone:'Записано, дякуємо!',
     mStart:'Починається з', mContains:'Містить', nsSearchHint2:'Відкриється Google. Відкрийте сайт із піснею, виділіть слова й натисніть «Скопіювати». Потім натисніть стрілку «Назад» — ви повернетеся сюди, і вікно відкриється саме.',
     tAnn:'Оголошення', annEmpty:'Оголошень поки немає. Їх додає оператор на комп’ютері.', toAnn:'‹ До оголошень', annPick:'Оберіть оголошення.', net:'З інтернету', nsTitle:'Нова пісня з інтернету', ns1:'1. Назва пісні або перший рядок', nsSearch:'Шукати слова в інтернеті', nsSearchHint:'Відкриється нова вкладка. Відкрийте сайт із піснею, виділіть слова, натисніть «Скопіювати» і поверніться на цю вкладку.', ns2:'2. Вставте слова пісні сюди', ns2Hint:'Натисніть і потримайте палець у полі, потім «Вставити».', nsPaste:'Вставити', ns3:'3. Перевірте', nsName:'Назва пісні', nsSaveShow:'Зберегти й показати', nsSave:'Лише зберегти', nsSaved:'Пісню додано до збірника «{b}»', nsEmpty:'Спочатку вставте слова пісні.', nsNotFound:'Такої пісні немає у збірниках.', nsFind:'Знайти «{q}» в інтернеті', nsQuery:' слова пісні', nsVerses:'Куплетів і приспівів: {n}',
     ot:'Старий Заповіт', nt:'Новий Заповіт', tSongs:'Пісні', songbooks:'Збірники', allBooks:'‹ Збірники', toList:'‹ До списку', toBooks:'‹ До книг', toShows:'‹ До презентацій', nowLive:'Зараз на екрані', noSongs:'Пісень поки немає. Додайте збірник у програмі на комп’ютері.', songsN:'пісень: {n}', qHint2:'Оберіть збірник або введіть номер чи слова пісні.',
@@ -362,6 +365,7 @@ const I18N = {
     errGeneric:'Не вийшло. Спробуйте ще раз.', notFound:'Пісню не знайдено'
   },
   en: {
+    rep:'Report a problem', repHint:'What is wrong? Describe it briefly: it goes into the program’s log on the computer, and the operator can send a report.', repSend:'Send', repDone:'Saved, thank you!',
     mStart:'Starts with', mContains:'Contains', nsSearchHint2:'Google opens. Open a page with the song, select the words and tap “Copy”. Then tap the Back arrow: you come back here and this window opens again.',
     tAnn:'Announcements', annEmpty:'No announcements yet. The operator adds them on the computer.', toAnn:'‹ Back to announcements', annPick:'Pick an announcement.', net:'Internet', nsTitle:'New song from the internet', ns1:'1. Song title or first line', nsSearch:'Search the internet for the words', nsSearchHint:'A new tab opens. Open a page with the song, select the words, tap “Copy” and come back to this tab.', ns2:'2. Paste the words here', ns2Hint:'Touch and hold in the box, then “Paste”.', nsPaste:'Paste', ns3:'3. Check', nsName:'Song title', nsSaveShow:'Save and show', nsSave:'Save only', nsSaved:'Song added to the songbook “{b}”', nsEmpty:'Paste the words of the song first.', nsNotFound:'This song is not in the songbooks.', nsFind:'Find “{q}” on the internet', nsQuery:' lyrics', nsVerses:'Verses and choruses: {n}',
     ot:'Old Testament', nt:'New Testament', tSongs:'Songs', songbooks:'Songbooks', allBooks:'‹ Songbooks', toList:'‹ Back to list', toBooks:'‹ Back to books', toShows:'‹ Back to presentations', nowLive:'Now on screen', noSongs:'No songs yet. Add a songbook in the program on the computer.', songsN:'{n} songs', qHint2:'Pick a songbook, or type a song number or words.',
@@ -1177,6 +1181,26 @@ function openNewSong(query) {
   if (!q.value) setTimeout(() => q.focus(), 50);
 }
 
+function openReport() {
+  const text = h('textarea', { class: 'area', style: 'min-height:140px' });
+  const err = h('p', { class: 'err' });
+  const send = async () => {
+    if (!text.value.trim()) { text.focus(); return; }
+    try {
+      await api('/api/report', { method: 'POST', body: { text: text.value.trim() } });
+      closeOverlay(); toast(T('repDone'));
+    } catch (e) { if (!authErr(e)) err.textContent = T('errGeneric'); }
+  };
+  $('#overlay').replaceChildren(h('div', { class: 'overlay' },
+    h('div', { class: 'sheet sheet--big' },
+      h('h2', { text: T('rep') }),
+      h('div', { class: 'small', text: T('repHint') }), text, err,
+      h('div', { class: 'sheet__btns' },
+        h('button', { class: 'btn', text: T('cancel'), onclick: closeOverlay }),
+        h('button', { class: 'btn btn--primary', text: T('repSend'), onclick: send })))));
+  setTimeout(() => text.focus(), 50);
+}
+
 // Back from the internet search: open the Songs tab and the new-song window again.
 function reopenDraft() {
   const d = draft.get();
@@ -1268,6 +1292,7 @@ function init() {
   $('#backSlides').addEventListener('click', () => setOpen('slides', false));
   $('#backAnn').addEventListener('click', () => setOpen('ann', false));
   $('#bNet').addEventListener('click', () => openNewSong($('#q').value.trim()));
+  $('#bReport').addEventListener('click', openReport);
   $('#bLang').addEventListener('click', () => {
     const next = LANGS[(LANGS.indexOf(LANG) + 1) % LANGS.length];
     store.set('sp_lang', next);

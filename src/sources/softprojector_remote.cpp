@@ -808,6 +808,8 @@ void SoftProjector::setupRemote()
 
     setupPresentations();
     setupUpdater();
+    setupSync();
+    setupReports();
     retranslateRemote();
 }
 
@@ -943,6 +945,8 @@ void SoftProjector::retranslateRemote()
                                        "QR-код для подключения планшета...",
                                        "QR-код для підключення планшета..."));
     retranslateUpdater();
+    retranslateSync();
+    retranslateReports();
     remoteLockAction->setText(remoteText(lang, "Lock tablets (view only)",
                                          "Заблокировать планшеты (только просмотр)",
                                          "Заблокувати планшети (лише перегляд)"));

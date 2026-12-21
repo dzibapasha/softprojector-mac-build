@@ -193,6 +193,28 @@ private:
     class SpUpdater *updater = nullptr;
     void setupUpdater();
     void retranslateUpdater();
+    // shared songbook folder (softprojector_sync.cpp)
+    void setupSync();
+    void retranslateSync();
+    void runSync(bool interactive, bool applyIncoming);
+    void chooseSyncFolder();
+    QMenu *syncMenu = nullptr;
+    QAction *syncInfoAction = nullptr;
+    QAction *syncChooseAction = nullptr;
+    QAction *syncNowAction = nullptr;
+    QAction *syncOffAction = nullptr;
+    class QTimer *syncTimer = nullptr;
+    int syncPending = 0;
+    bool syncBusy = false;
+    QString syncLastText;
+    // problem reports (softprojector_report.cpp)
+    void setupReports();
+    void retranslateReports();
+    void makeProblemReport();
+    QAction *reportAction = nullptr;
+public:
+    void remoteTabletNote(const QString &ip, const QString &text);
+private:
     QLabel *remoteStatusLabel = nullptr;
 
 private slots:
