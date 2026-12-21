@@ -39,6 +39,7 @@ public:
     explicit PictureWidget(QWidget *parent = 0);
     ~PictureWidget();
     int lastImportedSlides = 0; // number of slides made by the last importPresentation()
+    QWidget *slideShowList();    // the list of slide shows (for its right-click menu)
     
 signals:
     void sendSlideShow(QList<SlideShowItem> &slideShow, int row,QString name);

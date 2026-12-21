@@ -392,3 +392,8 @@ bool PictureWidget::importPresentation(const QString &filePath, QString *errorTe
     lastImportedSlides = items.size();
     return true;
 }
+
+QWidget *PictureWidget::slideShowList()
+{
+    return ui->listWidgetSlideShow;
+}

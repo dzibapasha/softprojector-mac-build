@@ -18,6 +18,7 @@
 #include <QDir>
 #include <QFileDialog>
 #include <QMessageBox>
+#include <QShortcut>
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QLabel>
@@ -504,9 +505,9 @@ void SoftProjector::setupPresentations()
         {
             ui->projectTab->setCurrentWidget(pictureWidget);
             QMessageBox::information(this, title,
-                remoteText(lang, "Done: %1 slides. The slide show is selected in the Pictures tab; double-click a slide to show it.",
-                           "Готово: слайдов %1. Слайд-шоу выбрано на вкладке «Pictures» (Картинки); двойной щелчок по слайду выводит его на проектор.",
-                           "Готово: слайдів %1. Слайд-шоу вибрано на вкладці «Pictures» (Картинки); подвійний клік по слайду виводить його на проєктор.")
+                remoteText(lang, "Done: %1 slides. The presentation is selected in the Pictures tab; double-click a slide to show it.",
+                           "Готово: слайдов %1. Презентация выбрана на вкладке «Изображения»; двойной щелчок по слайду выводит его на экран.",
+                           "Готово: слайдів %1. Презентацію вибрано на вкладці «Зображення»; подвійний клік по слайду виводить його на екран.")
                 .arg(pictureWidget->lastImportedSlides));
         }
         else if (!error.isEmpty())
@@ -514,6 +515,35 @@ void SoftProjector::setupPresentations()
             QMessageBox::warning(this, title, error);
         }
     });
+
+    // Deleting a presentation: from this menu, from the right-click menu of the list,
+    // or with the Delete key in the list. The program asks for confirmation first.
+    presentationDeleteAction = presentationMenu->addAction(QString());
+    presentationDeleteAction->setMenuRole(QAction::NoRole);
+    connect(presentationDeleteAction, &QAction::triggered, this, [this]() {
+        ui->projectTab->setCurrentWidget(pictureWidget);
+        if (!pictureWidget->isSlideShowSelected())
+        {
+            const QString lang = remoteLang();
+            QMessageBox::information(this, presentationMenu->title(),
+                remoteText(lang, "Select a presentation in the list on the left of the Pictures tab, then delete it.",
+                           "Выберите презентацию в списке слева на вкладке «Изображения», затем удалите её.",
+                           "Виберіть презентацію у списку ліворуч на вкладці «Зображення», потім видаліть її."));
+            return;
+        }
+        deleteSlideShow();
+    });
+
+    QWidget *list = pictureWidget->slideShowList();
+    list->setContextMenuPolicy(Qt::ActionsContextMenu);
+    list->addAction(presentationImportAction);
+    list->addAction(presentationDeleteAction);
+    for (const QKeySequence &key : { QKeySequence(Qt::Key_Delete), QKeySequence(Qt::Key_Backspace) })
+    {
+        QShortcut *sc = new QShortcut(key, list);
+        sc->setContext(Qt::WidgetShortcut);
+        connect(sc, &QShortcut::activated, presentationDeleteAction, &QAction::trigger);
+    }
 }
 
 void SoftProjector::retranslatePresentations()
@@ -522,6 +552,9 @@ void SoftProjector::retranslatePresentations()
         return;
     const QString lang = remoteLang();
     presentationMenu->setTitle(remoteText(lang, "Presentations", "Презентации", "Презентації"));
+    presentationDeleteAction->setText(remoteText(lang, "Delete selected presentation...",
+                                                 "Удалить выбранную презентацию...",
+                                                 "Видалити вибрану презентацію..."));
     presentationImportAction->setText(remoteText(lang, "Import PowerPoint or PDF...",
                                                  "Импорт PowerPoint или PDF...",
                                                  "Імпорт PowerPoint або PDF..."));

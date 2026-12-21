@@ -18,6 +18,8 @@
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QRegularExpression>
+
+#include <algorithm>
 #include <QSqlQuery>
 
 static QString bibleNormalize(const QString &text)
@@ -25,6 +27,59 @@ static QString bibleNormalize(const QString &text)
     QString r = text.toLower();
     r.replace(QChar(0x0451), QChar(0x0435)); // "ё" -> "е"
     return r;
+}
+
+// Book names are compared loosely, so that "иоанна 3:16" finds "От Иоанна", "1 кор" finds
+// "1-е Коринфянам" and "1иоанна" finds "1-е Иоанна". Smaller number = better match, -1 = no match.
+static QString bookKey(const QString &text)
+{
+    QString r = bibleNormalize(text);
+    r.replace(QRegularExpression(QStringLiteral("(\\d)\\s*-?\\s*(ое|ая|е|я)(?=\\s|$)")), QStringLiteral("\\1"));
+    r.replace(QRegularExpression(QStringLiteral("(\\d)(?=\\p{L})")), QStringLiteral("\\1 "));
+    r.replace(QRegularExpression(QStringLiteral("[^\\p{L}\\d]+")), QStringLiteral(" "));
+    return r.simplified();
+}
+
+static int bookMatch(const QString &bookName, const QString &token)
+{
+    const QString b = bookKey(bookName);
+    const QString t = bookKey(token);
+    if (t.isEmpty())
+        return -1;
+    if (b.startsWith(t))
+        return 0;
+    static const QStringList prefixes = { QStringLiteral("от "), QStringLiteral("книга "), QStringLiteral("послание "), QStringLiteral("від ") };
+    for (const QString &pre : prefixes)
+    {
+        if (b.startsWith(pre) && b.mid(pre.length()).startsWith(t))
+            return 1;
+    }
+    if (t.length() >= 3)
+    {
+        const QStringList words = b.split(QLatin1Char(' '), Qt::SkipEmptyParts);
+        for (const QString &w : words)
+        {
+            if (w.startsWith(t))
+                return 2;
+        }
+    }
+    return -1;
+}
+
+static QList<int> matchBooks(const QList<BibleBook> &books, const QString &token)
+{
+    QList<QPair<int, int>> hits; // (score, index)
+    for (int i = 0; i < books.size(); ++i)
+    {
+        const int sc = bookMatch(books.at(i).book, token);
+        if (sc >= 0)
+            hits.append(qMakePair(sc, i));
+    }
+    std::stable_sort(hits.begin(), hits.end(), [](const QPair<int, int> &a, const QPair<int, int> &b) { return a.first < b.first; });
+    QList<int> out;
+    for (const auto &h : std::as_const(hits))
+        out.append(h.second);
+    return out;
 }
 
 static int findBookIndex(const QList<BibleBook> &books, const QString &name)
@@ -144,10 +199,10 @@ QJsonObject BibleWidget::remoteSearchJson(const QString &query)
         int to = m.captured(5).toInt();
         if (to < verse)
             to = verse;
-        for (int i = 0; i < books.size() && refCount < 8; ++i)
+        const QList<int> found = matchBooks(books, token);
+        for (int k = 0; k < found.size() && refCount < 8; ++k)
         {
-            if (!bibleNormalize(books.at(i).book).startsWith(token))
-                continue;
+            const int i = found.at(k);
             if (chapter < 1 || chapter > books.at(i).chapterCount)
                 continue;
             results.append(refResult(books.at(i).book, chapter, verse, to));
@@ -156,13 +211,11 @@ QJsonObject BibleWidget::remoteSearchJson(const QString &query)
     }
     else
     {
-        for (int i = 0; i < books.size() && refCount < 8; ++i)
+        const QList<int> found = matchBooks(books, qn);
+        for (int k = 0; k < found.size() && refCount < 8; ++k)
         {
-            if (bibleNormalize(books.at(i).book).startsWith(qn))
-            {
-                results.append(refResult(books.at(i).book, 1, 0, 0));
-                ++refCount;
-            }
+            results.append(refResult(books.at(found.at(k)).book, 1, 0, 0));
+            ++refCount;
         }
     }
 

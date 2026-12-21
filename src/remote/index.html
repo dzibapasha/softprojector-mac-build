@@ -64,6 +64,15 @@ main{min-height:0;display:flex;flex-direction:column;padding:10px 16px 0}
   .pane{grid-template-columns:minmax(330px,36%) minmax(0,1fr);gap:18px}
   .backbtn{display:none}
 }
+#bibleNav{position:relative}
+.bar{display:flex;flex-direction:column;gap:8px;margin-bottom:8px}
+.bar:empty{display:none}
+.bar .row,.bar .crumb{margin:0}
+.testaments{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.tbtn{min-height:48px;font-size:17px}
+.tbtn--on{background:#1d3347;border-color:#6fb0e6;color:#fff;box-shadow:inset 0 -3px 0 #6fb0e6}
+.sect{grid-column:1/-1;font-size:15px;font-weight:700;letter-spacing:.02em;color:var(--muted);margin:16px 4px 2px;text-transform:uppercase}
+.sect:first-child{margin-top:4px}
 .livecard{border-color:var(--live)!important;background:var(--live-bg)!important}
 .livecard .item__meta{color:var(--live)}
 .lang{flex:none;min-height:36px;min-width:46px;border-radius:10px;border:1px solid var(--line);background:var(--bg);
@@ -207,6 +216,7 @@ button:disabled{opacity:.4}
       <div class="nav">
         <input class="search" id="bq" type="search" inputmode="search" autocomplete="off" autocorrect="off"
                autocapitalize="off" spellcheck="false">
+        <div class="bar" id="bibleBar"></div>
         <div class="scroll" id="bibleNav"></div>
       </div>
       <div class="detail">
@@ -218,6 +228,7 @@ button:disabled{opacity:.4}
       <div class="nav">
         <input class="search" id="q" type="search" inputmode="search" autocomplete="off" autocorrect="off"
                autocapitalize="off" spellcheck="false">
+        <div class="bar" id="songBar"></div>
         <div class="scroll" id="results"></div>
       </div>
       <div class="detail">
@@ -254,14 +265,14 @@ button:disabled{opacity:.4}
 /* ================= тексты ================= */
 const I18N = {
   ru: {
-    tSongs:'Песни', songbooks:'Сборники', allBooks:'‹ Сборники', toList:'‹ К списку', toBooks:'‹ К книгам', toShows:'‹ К презентациям', nowLive:'Сейчас на экране', noSongs:'Песен пока нет. Добавьте сборник в программе на компьютере.', songsN:'песен: {n}', qHint2:'Выберите сборник или введите номер или слова песни.',
+    ot:'Ветхий Завет', nt:'Новый Завет', tSongs:'Песни', songbooks:'Сборники', allBooks:'‹ Сборники', toList:'‹ К списку', toBooks:'‹ К книгам', toShows:'‹ К презентациям', nowLive:'Сейчас на экране', noSongs:'Песен пока нет. Добавьте сборник в программе на компьютере.', songsN:'песен: {n}', qHint2:'Выберите сборник или введите номер или слова песни.',
     pinTitle:'Введите PIN-код', pinHint:'PIN показан в программе на компьютере, в меню «Веб-пульт».',
     pinGo:'Войти', pinWrong:'Неверный PIN-код', pinBlocked:'Слишком много попыток. Подождите минуту.',
     tSearch:'Поиск', tPlan:'План', tSong:'Песня', tBible:'Библия', tVerses:'Стихи', tSlides:'Слайды',
     slidesEmpty:'Презентаций пока нет. Добавьте PowerPoint или PDF на компьютере: меню «Презентации».',
     slideCount:'слайдов: {n}', fromStart:'С первого слайда', slidesHint:'Выберите презентацию.',
-    bqPlaceholder:'Книга и глава (Иоанна 3:16) или слова', books:'Книги', noBible:'Библия не установлена в программе.',
-    bHint:'Выберите книгу или введите ссылку, например «Иоанна 3 16».', multi:'Несколько стихов',
+    bqPlaceholder:'Книга и глава (От Иоанна 3:16) или слова', books:'Книги', noBible:'Библия не установлена в программе.',
+    bHint:'Выберите книгу или введите ссылку, например «От Иоанна 3:16».', multi:'Несколько стихов',
     showRange:'Показать {a}–{b}', showOne:'Показать {a}', openChapter:'Открыть главу',
     qPlaceholder:'Номер или слова из песни',
     qHint:'Введите номер песни, слова из названия или из текста.',
@@ -281,14 +292,14 @@ const I18N = {
     errGeneric:'Не получилось. Попробуйте ещё раз.', notFound:'Песня не найдена'
   },
   uk: {
-    tSongs:'Пісні', songbooks:'Збірники', allBooks:'‹ Збірники', toList:'‹ До списку', toBooks:'‹ До книг', toShows:'‹ До презентацій', nowLive:'Зараз на екрані', noSongs:'Пісень поки немає. Додайте збірник у програмі на комп’ютері.', songsN:'пісень: {n}', qHint2:'Оберіть збірник або введіть номер чи слова пісні.',
+    ot:'Старий Заповіт', nt:'Новий Заповіт', tSongs:'Пісні', songbooks:'Збірники', allBooks:'‹ Збірники', toList:'‹ До списку', toBooks:'‹ До книг', toShows:'‹ До презентацій', nowLive:'Зараз на екрані', noSongs:'Пісень поки немає. Додайте збірник у програмі на комп’ютері.', songsN:'пісень: {n}', qHint2:'Оберіть збірник або введіть номер чи слова пісні.',
     pinTitle:'Введіть PIN-код', pinHint:'PIN показано в програмі на комп’ютері, у меню «Веб-пульт».',
     pinGo:'Увійти', pinWrong:'Невірний PIN-код', pinBlocked:'Забагато спроб. Зачекайте хвилину.',
     tSearch:'Пошук', tPlan:'План', tSong:'Пісня', tBible:'Біблія', tVerses:'Вірші', tSlides:'Слайди',
     slidesEmpty:'Презентацій поки немає. Додайте PowerPoint або PDF на комп’ютері: меню «Презентації».',
     slideCount:'слайдів: {n}', fromStart:'З першого слайда', slidesHint:'Оберіть презентацію.',
-    bqPlaceholder:'Книга і розділ (Івана 3:16) або слова', books:'Книги', noBible:'Біблію не встановлено в програмі.',
-    bHint:'Оберіть книгу або введіть посилання, наприклад «Івана 3 16».', multi:'Кілька віршів',
+    bqPlaceholder:'Книга і розділ (Від Івана 3:16) або слова', books:'Книги', noBible:'Біблію не встановлено в програмі.',
+    bHint:'Оберіть книгу або введіть посилання, наприклад «Від Івана 3:16».', multi:'Кілька віршів',
     showRange:'Показати {a}–{b}', showOne:'Показати {a}', openChapter:'Відкрити розділ',
     qPlaceholder:'Номер або слова з пісні',
     qHint:'Введіть номер пісні, слова з назви або з тексту.',
@@ -308,14 +319,14 @@ const I18N = {
     errGeneric:'Не вийшло. Спробуйте ще раз.', notFound:'Пісню не знайдено'
   },
   en: {
-    tSongs:'Songs', songbooks:'Songbooks', allBooks:'‹ Songbooks', toList:'‹ Back to list', toBooks:'‹ Back to books', toShows:'‹ Back to presentations', nowLive:'Now on screen', noSongs:'No songs yet. Add a songbook in the program on the computer.', songsN:'{n} songs', qHint2:'Pick a songbook, or type a song number or words.',
+    ot:'Old Testament', nt:'New Testament', tSongs:'Songs', songbooks:'Songbooks', allBooks:'‹ Songbooks', toList:'‹ Back to list', toBooks:'‹ Back to books', toShows:'‹ Back to presentations', nowLive:'Now on screen', noSongs:'No songs yet. Add a songbook in the program on the computer.', songsN:'{n} songs', qHint2:'Pick a songbook, or type a song number or words.',
     pinTitle:'Enter PIN', pinHint:'The PIN is shown in the program on the computer, in the “Web remote” menu.',
     pinGo:'Sign in', pinWrong:'Wrong PIN', pinBlocked:'Too many attempts. Wait a minute.',
     tSearch:'Search', tPlan:'Plan', tSong:'Song', tBible:'Bible', tVerses:'Verses', tSlides:'Slides',
     slidesEmpty:'No presentations yet. Add PowerPoint or PDF on the computer: menu “Presentations”.',
     slideCount:'{n} slides', fromStart:'From the first slide', slidesHint:'Pick a presentation.',
     bqPlaceholder:'Book and chapter (John 3:16) or words', books:'Books', noBible:'No Bible is installed in the program.',
-    bHint:'Pick a book or type a reference such as “John 3 16”.', multi:'Several verses',
+    bHint:'Pick a book or type a reference such as “John 3:16”.', multi:'Several verses',
     showRange:'Show {a}–{b}', showOne:'Show {a}', openChapter:'Open chapter',
     qPlaceholder:'Number or words from the song',
     qHint:'Type a song number, or words from the title or lyrics.',
@@ -538,12 +549,23 @@ function liveCard() {
         h('div', { class: 'item__title', text: l.title || '' }),
         h('div', { class: 'item__meta', text: T('nowLive') }))));
 }
-function renderLiveCard() {
-  const old = document.getElementById('liveCard');
+
+// The bar above the list stays in place while the list scrolls:
+// the song that is on the screen now, and the way back to all songbooks.
+function renderSongBar() {
+  const bar = $('#songBar');
+  bar.replaceChildren();
   const card = liveCard();
-  if (old) { if (card) old.replaceWith(card); else old.remove(); }
-  else if (card && !$('#q').value.trim()) $('#results').prepend(card);
+  if (card) bar.append(card);
+  const q = $('#q').value.trim();
+  if (curBook || q) {
+    bar.append(h('div', { class: 'crumb' },
+      h('button', { class: 'btn', text: T('allBooks'), onclick: () => {
+        $('#q').value = ''; curBook = null; bookSongs = null; renderSongsNav(); $('#results').scrollTop = 0; } }),
+      (curBook && !q) ? h('div', { class: 'crumb__title', text: curBook.name }) : null));
+  }
 }
+function renderLiveCard() { renderSongBar(); }
 
 async function loadSongbooks(force) {
   if (songbooks && !force) { if (!$('#q').value.trim()) renderSongsNav(); return; }
@@ -567,14 +589,10 @@ async function openBook(b) {
 }
 
 function renderSongsNav() {
+  renderSongBar();
   const box = $('#results');
   box.replaceChildren();
-  const card = liveCard();
-  if (card) box.append(card);
   if (curBook) {
-    box.append(h('div', { class: 'crumb' },
-      h('button', { class: 'btn', text: T('allBooks'), onclick: () => { curBook = null; bookSongs = null; renderSongsNav(); } }),
-      h('div', { class: 'crumb__title', text: curBook.name })));
     if (bookSongs) for (const x of bookSongs) box.append(songRow(x));
     return;
   }
@@ -594,6 +612,7 @@ async function doSearch() {
   const q = $('#q').value.trim();
   const box = $('#results');
   const seq = ++searchSeq;
+  renderSongBar();
   if (!q) { renderSongsNav(); return; }
   try {
     const r = await api('/api/songs?q=' + encodeURIComponent(q));
@@ -683,34 +702,91 @@ async function loadBooks() {
 
 const refText = r => r.book + ' ' + r.chapter + (r.verse > 0 ? ':' + r.verse + (r.to > r.verse ? '–' + r.to : '') : '');
 
+// Index of the first New Testament book (Matthew), or -1 when the Bible has no such split.
+function ntIndex() {
+  const bk = bible.books || [];
+  const i = bk.findIndex(b => /матф|матв|matt/i.test(b.name));
+  if (i > 0) return i;
+  return bk.length >= 66 ? 39 : -1;
+}
+function testamentOf(book) {
+  const nt = ntIndex();
+  if (nt < 0 || !book) return '';
+  return bible.books.indexOf(book) >= nt ? 'nt' : 'ot';
+}
+
+// The bar above the list stays in place: Old / New Testament, and the way back to the books.
+function renderBibleBar() {
+  const bar = $('#bibleBar');
+  bar.replaceChildren();
+  if (!bible.books || !bible.books.length) return;
+  if (ntIndex() > 0) {
+    bar.append(h('div', { class: 'testaments' },
+      h('button', { class: 'btn tbtn', id: 'tOT', text: T('ot'), onclick: () => goTestament('ot') }),
+      h('button', { class: 'btn tbtn', id: 'tNT', text: T('nt'), onclick: () => goTestament('nt') })));
+  }
+  if (bible.book) {
+    bar.append(h('div', { class: 'crumb' },
+      h('button', { class: 'btn', text: '‹ ' + T('books'), onclick: () => { const t = testamentOf(bible.book); bible.book = null; renderBibleNav(); goTestament(t, true); } }),
+      h('div', { class: 'crumb__title', text: bible.book.name })));
+  }
+  markTestament();
+}
+
+function goTestament(t, keepSearch) {
+  if (!keepSearch) $('#bq').value = '';
+  if (bible.book && !keepSearch) bible.book = null;
+  renderBibleNav();
+  const box = $('#bibleNav');
+  const el = document.getElementById(t === 'nt' ? 'secNT' : 'secOT');
+  box.scrollTop = (t === 'nt' && el) ? el.offsetTop : 0;   // offsetTop counts from #bibleNav (position: relative)
+  markTestament();
+}
+
+function markTestament() {
+  const a = $('#tOT'), b = $('#tNT');
+  if (!a || !b) return;
+  let cur = '';
+  if (bible.book) cur = testamentOf(bible.book);
+  else if (!$('#bq').value.trim()) {
+    const box = $('#bibleNav'), nt = document.getElementById('secNT');
+    cur = (nt && nt.getBoundingClientRect().top - box.getBoundingClientRect().top < 60) ? 'nt' : 'ot';
+  }
+  a.classList.toggle('tbtn--on', cur === 'ot');
+  b.classList.toggle('tbtn--on', cur === 'nt');
+}
+
 function renderBibleNav() {
   const box = $('#bibleNav');
+  renderBibleBar();
   if ($('#bq').value.trim()) return;      // search results are shown instead
   box.replaceChildren();
   if (!bible.books) { box.append(h('div', { class: 'hint', text: T('bHint') })); return; }
   if (!bible.books.length) { box.append(h('div', { class: 'hint', text: T('noBible') })); return; }
   if (!bible.book) {
+    const nt = ntIndex();
     const g = h('div', { class: 'grid grid--books' });
-    for (const b of bible.books) {
-      g.append(h('button', { class: 'cell', onclick: () => { bible.book = b; renderBibleNav(); } },
+    bible.books.forEach((b, i) => {
+      if (nt > 0 && i === 0) g.append(h('div', { class: 'sect', id: 'secOT', text: T('ot') }));
+      if (nt > 0 && i === nt) g.append(h('div', { class: 'sect', id: 'secNT', text: T('nt') }));
+      g.append(h('button', { class: 'cell', onclick: () => { bible.book = b; renderBibleNav(); box.scrollTop = 0; } },
         h('span', { text: b.name }), h('span', { class: 'cell__sub', text: String(b.chapters) })));
-    }
+    });
     box.append(h('div', { class: 'hint', text: T('bHint') }), g);
   } else {
-    box.append(h('div', { class: 'crumb' },
-      h('button', { class: 'btn', text: '‹ ' + T('books'), onclick: () => { bible.book = null; renderBibleNav(); } }),
-      h('div', { class: 'crumb__title', text: bible.book.name })));
     const g = h('div', { class: 'grid grid--nums' });
     for (let i = 1; i <= bible.book.chapters; i++) {
       g.append(h('button', { class: 'cell cell--num', text: String(i), onclick: () => openChapter(bible.book.name, i) }));
     }
     box.append(g);
   }
+  markTestament();
 }
 
 async function doBibleSearch() {
   const q = $('#bq').value.trim();
   const seq = ++bseq;
+  markTestament();
   if (!q) { renderBibleNav(); return; }
   try {
     const r = await api('/api/bible/search?q=' + encodeURIComponent(q));
@@ -990,6 +1066,7 @@ function init() {
     location.reload();
   });
   $('#bq').addEventListener('input', onBibleQuery);
+  $('#bibleNav').addEventListener('scroll', markTestament, { passive: true });
   $('#bPrev').addEventListener('click', () => cmd({ cmd: 'prev' }));
   $('#bNext').addEventListener('click', () => cmd({ cmd: 'next' }));
   $('#bClear').addEventListener('click', () => cmd({ cmd: 'clear' }));

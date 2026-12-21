@@ -178,6 +178,7 @@ private:
     void retranslatePresentations();
     QMenu *presentationMenu = nullptr;
     QAction *presentationImportAction = nullptr;
+    QAction *presentationDeleteAction = nullptr;
     RemoteServer *remoteServer = nullptr;
     QMenu *remoteMenu = nullptr;
     QAction *remoteSettingsAction = nullptr;
