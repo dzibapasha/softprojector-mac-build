@@ -109,6 +109,13 @@ jobs:
         run: |
           APP=mac_build/bin/SoftProjector.app
           macdeployqt "$APP" -qmldir=qml -codesign=-
+          # the tests start the program without a screen ("offscreen"); macdeployqt adds only the
+          # normal macOS screen plugin, so the offscreen one is added and linked to the bundled Qt
+          QT_PLUGINS=$(qmake -query QT_INSTALL_PLUGINS)
+          cp "$QT_PLUGINS/platforms/libqoffscreen.dylib" "$APP/Contents/PlugIns/platforms/"
+          install_name_tool -add_rpath @loader_path/../../Frameworks "$APP/Contents/PlugIns/platforms/libqoffscreen.dylib" || true
+          otool -L "$APP/Contents/PlugIns/platforms/libqoffscreen.dylib" | head -8
+          codesign --force --deep -s - "$APP"
           # shows in the log that the icon and the app description made it into the bundle
           plutil -p "$APP/Contents/Info.plist"
           ls "$APP/Contents/Resources" | grep -i icns
@@ -153,6 +160,7 @@ jobs:
           done
           python3 tools/remote_smoke_test.py http://127.0.0.1:8765 123456 2>&1 | tee smoke-result.log
           kill $APP_PID || true
+          echo "--- program output (first start)"; tail -15 smoke-app-first.log || true
 
       # Speaks a Bible reference, a verse and a song number (macOS voice), feeds the sound to the
       # program and checks the hints it gives. Uses a small model to keep the test quick.
