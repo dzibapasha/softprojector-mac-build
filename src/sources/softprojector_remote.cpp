@@ -144,6 +144,20 @@ QJsonObject SoftProjector::remoteState()
     live.insert(QStringLiteral("sel"), sel);
     state.insert(QStringLiteral("live"), live);
 
+    // Versions of the lists on the tablet: when a slide show or an announcement is added or deleted
+    // on the computer, the tablet loads its list again (and does not offer what is gone).
+    QJsonObject lists;
+    lists.insert(QStringLiteral("slides"), pictureWidget->slideShowsSignature());
+    {
+        QStringList parts;
+        QSqlQuery q;
+        if (q.exec(QStringLiteral("SELECT id, title FROM Announcements")))
+            while (q.next())
+                parts << q.value(0).toString() + QLatin1Char(':') + q.value(1).toString();
+        lists.insert(QStringLiteral("ann"), QString::number(qHash(parts.join(QLatin1Char('|'))), 36));
+    }
+    state.insert(QStringLiteral("lists"), lists);
+
     QJsonArray plan;
     for (int i = 0; i < schedule.size(); ++i)
     {
@@ -847,6 +861,8 @@ void SoftProjector::setupRemote()
     setupUpdater();
     setupSync();
     setupReports();
+    setupKeys();
+    setupPlans();
     retranslateRemote();
 }
 
@@ -986,6 +1002,8 @@ void SoftProjector::retranslateRemote()
                                             "Підключені пристрої..."));
     retranslateUpdater();
     retranslateSync();
+    retranslateKeys();
+    retranslatePlans();
     retranslateReports();
     remoteLockAction->setText(remoteText(lang, "Lock tablets (view only)",
                                          "Заблокировать планшеты (только просмотр)",

@@ -36,6 +36,9 @@ class BibleWidget : public QWidget {
     Q_OBJECT
     Q_DISABLE_COPY(BibleWidget)
 public:
+    // "Smart search" is the last kind of search in the list (and the one chosen at start)
+    int smartSearchIndex() const { return 5; }
+    void setSmartSearchLabel(const QString &text);
     explicit BibleWidget(QWidget *parent = 0);
     virtual ~BibleWidget();
     Bible bible;

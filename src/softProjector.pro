@@ -101,8 +101,12 @@ SOURCES += sources/main.cpp \
     sources/songsync.cpp \
     sources/softprojector_sync.cpp \
     sources/softprojector_report.cpp \
-    sources/softprojector_devices.cpp
-HEADERS += headers/softprojector.hpp \
+    sources/softprojector_devices.cpp \
+    sources/softprojector_keys.cpp \
+    sources/softprojector_plans.cpp \
+    sources/biblesmartsearch.cpp
+HEADERS += headers/biblesmartsearch.hpp \
+    headers/softprojector.hpp \
     headers/songwidget.hpp \
     headers/biblewidget.hpp \
     headers/editwidget.hpp \

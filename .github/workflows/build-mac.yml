@@ -98,7 +98,7 @@ jobs:
           gh release create "build-${{ github.run_number }}" SoftProjector-mac.zip \
             --repo "${{ github.repository }}" --target "${{ github.sha }}" --latest \
             --title "SoftProjector NEW, build ${{ github.run_number }}" \
-            --notes "$(git log -1 --pretty=%s)"
+            --notes-file RELEASE_NOTES.md
 
       # The real program asks GitHub for the newest release, the same way "Check for updates" does.
       - name: Update check test

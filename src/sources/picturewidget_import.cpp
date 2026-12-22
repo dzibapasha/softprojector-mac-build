@@ -458,3 +458,11 @@ QWidget *PictureWidget::slideShowList()
 {
     return ui->listWidgetSlideShow;
 }
+
+QString PictureWidget::slideShowsSignature() const
+{
+    QStringList parts;
+    for (const SlideShowInfo &s : slideShows)
+        parts << QString::number(s.slideSwId) + QLatin1Char(':') + s.name;
+    return QString::number(qHash(parts.join(QLatin1Char('|'))), 36);
+}

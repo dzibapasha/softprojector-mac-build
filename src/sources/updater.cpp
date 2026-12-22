@@ -15,6 +15,13 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QMessageBox>
+#include <algorithm>
+#include <QSettings>
+#include <QVBoxLayout>
+#include <QTextBrowser>
+#include <QLabel>
+#include <QDialogButtonBox>
+#include <QDialog>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QNetworkRequest>
@@ -39,13 +46,15 @@ QString SpUpdater::t(const char *en, const char *ru, const char *ua) const
     return remoteText(m_lang, en, ru, ua);
 }
 
+// Every published build has its notes ("What's new"), written in RELEASE_NOTES.md when it is built.
+// The check reads the list of builds, so that someone who skipped a few sees what all of them changed.
 void SpUpdater::check(bool interactive)
 {
     if (m_busy)
         return;
     m_busy = true;
 
-    QNetworkRequest req(QUrl(QStringLiteral("https://api.github.com/repos/%1/releases/latest").arg(QLatin1String(SP_UPDATE_REPO))));
+    QNetworkRequest req(QUrl(QStringLiteral("https://api.github.com/repos/%1/releases?per_page=30").arg(QLatin1String(SP_UPDATE_REPO))));
     req.setRawHeader("User-Agent", "SoftProjector-Updater");
     req.setRawHeader("Accept", "application/vnd.github+json");
     req.setTransferTimeout(20000);
@@ -56,28 +65,41 @@ void SpUpdater::check(bool interactive)
         m_busy = false;
 
         bool ok = false;
+        QList<QPair<int, QString>> notes; // newer builds and their notes
         if (reply->error() == QNetworkReply::NoError)
         {
-            const QJsonObject o = QJsonDocument::fromJson(reply->readAll()).object();
-            const QString tag = o.value(QStringLiteral("tag_name")).toString();   // "build-12"
-            const int build = tag.section(QLatin1Char('-'), -1).toInt();
-            QUrl asset;
-            const QJsonArray assets = o.value(QStringLiteral("assets")).toArray();
-            for (const QJsonValue &v : assets)
+            const QJsonArray releases = QJsonDocument::fromJson(reply->readAll()).array();
+            for (const QJsonValue &rv : releases)
             {
-                const QJsonObject a = v.toObject();
-                const QString name = a.value(QStringLiteral("name")).toString();
-                if (name.endsWith(QLatin1String(".zip")) && name.contains(QLatin1String("SoftProjector")))
+                const QJsonObject o = rv.toObject();
+                if (o.value(QStringLiteral("draft")).toBool() || o.value(QStringLiteral("prerelease")).toBool())
+                    continue;
+                const QString tag = o.value(QStringLiteral("tag_name")).toString();   // "build-12"
+                if (!tag.startsWith(QLatin1String("build-")))
+                    continue;
+                const int build = tag.section(QLatin1Char('-'), -1).toInt();
+                QUrl asset;
+                const QJsonArray assets = o.value(QStringLiteral("assets")).toArray();
+                for (const QJsonValue &v : assets)
                 {
-                    asset = QUrl(a.value(QStringLiteral("browser_download_url")).toString());
-                    break;
+                    const QJsonObject a = v.toObject();
+                    const QString name = a.value(QStringLiteral("name")).toString();
+                    if (name.endsWith(QLatin1String(".zip")) && name.contains(QLatin1String("SoftProjector")))
+                    {
+                        asset = QUrl(a.value(QStringLiteral("browser_download_url")).toString());
+                        break;
+                    }
                 }
-            }
-            if (build > 0 && asset.isValid())
-            {
+                if (build <= 0 || !asset.isValid())
+                    continue;
                 ok = true;
-                m_latest = build;
-                m_asset = asset;
+                if (build > m_latest)
+                {
+                    m_latest = build;
+                    m_asset = asset;
+                }
+                if (build > currentBuild())
+                    notes.append(qMakePair(build, o.value(QStringLiteral("body")).toString().trimmed()));
             }
         }
         emit checked(ok, m_latest, m_asset.toString());
@@ -102,26 +124,65 @@ void SpUpdater::check(bool interactive)
             return;
         }
 
+        // A build the user chose to skip is not announced by the quiet check.
+        if (!interactive && m_latest <= skippedBuild())
+            return;
         emit updateAvailable(m_latest);
         if (!interactive)
             return;
 
-        QMessageBox box(m_window);
-        box.setIcon(QMessageBox::Question);
-        box.setWindowTitle(t("Updates", "Обновления", "Оновлення"));
-        box.setText(t("A new version is available: build %1 (you have build %2).",
-                      "Доступна новая версия: сборка %1 (у вас сборка %2).",
-                      "Доступна нова версія: збірка %1 (у вас збірка %2).").arg(m_latest).arg(currentBuild()));
-        box.setInformativeText(t("The program will close, update itself and open again. Songs, presentations and settings are kept, and a copy of the database is saved. Do not update during a service.",
-                                 "Программа закроется, обновится и откроется снова. Песни, презентации и настройки сохранятся, а копия базы будет сохранена отдельно. Не обновляйте во время служения.",
-                                 "Програма закриється, оновиться і відкриється знову. Пісні, презентації та налаштування збережуться, а копію бази буде збережено окремо. Не оновлюйте під час служіння."));
-        QPushButton *yes = box.addButton(t("Update now", "Обновить сейчас", "Оновити зараз"), QMessageBox::AcceptRole);
-        box.addButton(t("Later", "Позже", "Пізніше"), QMessageBox::RejectRole);
-        box.setDefaultButton(yes);
-        box.exec();
-        if (box.clickedButton() == yes)
+        std::sort(notes.begin(), notes.end(), [](const QPair<int, QString> &a, const QPair<int, QString> &b) { return a.first > b.first; });
+        QString md;
+        for (const auto &n : std::as_const(notes))
+        {
+            md += QStringLiteral("### ") + t("Build %1", "Сборка %1", "Збірка %1").arg(n.first) + QStringLiteral("\n\n");
+            md += (n.second.isEmpty() ? t("(no description)", "(без описания)", "(без опису)") : n.second) + QStringLiteral("\n\n");
+        }
+
+        QDialog dialog(m_window);
+        dialog.setWindowTitle(t("Updates", "Обновления", "Оновлення"));
+        dialog.resize(620, 520);
+        QVBoxLayout *layout = new QVBoxLayout(&dialog);
+        QLabel *head = new QLabel(t("A new version is available: build %1 (you have build %2). What is new:",
+                                    "Доступна новая версия: сборка %1 (у вас сборка %2). Что нового:",
+                                    "Доступна нова версія: збірка %1 (у вас збірка %2). Що нового:").arg(m_latest).arg(currentBuild()), &dialog);
+        head->setWordWrap(true);
+        QFont hf = head->font();
+        hf.setBold(true);
+        head->setFont(hf);
+        layout->addWidget(head);
+        QTextBrowser *text = new QTextBrowser(&dialog);
+        text->setOpenExternalLinks(true);
+        text->setMarkdown(md);
+        layout->addWidget(text, 1);
+        QLabel *info = new QLabel(t("The program will close, update itself and open again. Songs, presentations and settings are kept, and a copy of the database is saved. Do not update during a service.",
+                                    "Программа закроется, обновится и откроется снова. Песни, презентации и настройки сохранятся, а копия базы будет сохранена отдельно. Не обновляйте во время служения.",
+                                    "Програма закриється, оновиться і відкриється знову. Пісні, презентації та налаштування збережуться, а копію бази буде збережено окремо. Не оновлюйте під час служіння."), &dialog);
+        info->setWordWrap(true);
+        layout->addWidget(info);
+        QDialogButtonBox *buttons = new QDialogButtonBox(&dialog);
+        QPushButton *yes = buttons->addButton(t("Update now", "Обновить сейчас", "Оновити зараз"), QDialogButtonBox::AcceptRole);
+        QPushButton *later = buttons->addButton(t("Later", "Позже", "Пізніше"), QDialogButtonBox::RejectRole);
+        QPushButton *skip = buttons->addButton(t("Skip this version", "Пропустить эту версию", "Пропустити цю версію"), QDialogButtonBox::DestructiveRole);
+        layout->addWidget(buttons);
+        yes->setDefault(true);
+        QAbstractButton *clicked = nullptr;
+        connect(buttons, &QDialogButtonBox::clicked, &dialog, [&](QAbstractButton *b) { clicked = b; dialog.accept(); });
+        Q_UNUSED(later);
+        dialog.exec();
+        if (clicked == yes)
             install();
+        else if (clicked == skip)
+        {
+            QSettings(QStringLiteral("SoftProjector"), QStringLiteral("Updates")).setValue(QStringLiteral("skipBuild"), m_latest);
+            emit updateAvailable(m_latest); // the menu item goes back to "Check for updates"
+        }
     });
+}
+
+int SpUpdater::skippedBuild()
+{
+    return QSettings(QStringLiteral("SoftProjector"), QStringLiteral("Updates")).value(QStringLiteral("skipBuild"), 0).toInt();
 }
 
 void SpUpdater::install()

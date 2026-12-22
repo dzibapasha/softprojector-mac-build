@@ -22,6 +22,7 @@ public:
     void setLang(const QString &lang) { m_lang = lang; }
     static int currentBuild();
     int latestBuild() const { return m_latest; }
+    static int skippedBuild(); // "Skip this version": that build is not offered by itself
 
     // interactive = the user chose the menu item: messages are shown and the install is offered.
     // Otherwise only updateAvailable() is emitted (a check in the background).

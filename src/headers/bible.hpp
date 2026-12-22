@@ -102,12 +102,11 @@ public slots:
     void setBiblesId(QString& id);
     QString getBibleName();
     void loadOperatorBible();
+    QList<BibleVerse> operatorBible;
+    void addSearchResult(const BibleVerse &bv,QList<BibleSearch> &bsl);
 private:
     QString bibleId;
-    QList<BibleVerse> operatorBible;
     void retrieveBooks();
-private slots:
-    void addSearchResult(const BibleVerse &bv,QList<BibleSearch> &bsl);
 };
 
 #endif // BIBLE_HPP

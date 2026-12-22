@@ -11,6 +11,7 @@
 ***************************************************************************/
 
 #include "../headers/biblewidget.hpp"
+#include "../headers/biblesmartsearch.hpp"
 #include "ui_biblewidget.h"
 
 #include <QHash>
@@ -219,88 +220,45 @@ QJsonObject BibleWidget::remoteSearchJson(const QString &query)
         }
     }
 
-    // 2) words from the verse text
+    // 2) words from the verse text: ranked search in all Bibles, shown in the operator's Bible
     if (qn.length() >= 3)
     {
         const QString bibleId = mySettings.operatorBible;
-
-        qint64 changes = -1;
-        QSqlQuery cq;
-        if (cq.exec(QStringLiteral("SELECT total_changes()")) && cq.next())
-            changes = cq.value(0).toLongLong();
-
-        if (remoteIndex.isEmpty() || remoteIndexBibleId != bibleId || remoteIndexChanges != changes)
-        {
-            remoteIndex.clear();
-            QSqlQuery vq;
-            vq.prepare(QStringLiteral("SELECT book, chapter, verse, verse_text FROM BibleVerse WHERE bible_id = ?"));
-            vq.addBindValue(bibleId);
-            if (vq.exec())
-            {
-                while (vq.next())
-                {
-                    RemoteBibleVerse e;
-                    e.book = vq.value(0).toInt();
-                    e.chapter = vq.value(1).toInt();
-                    e.verse = vq.value(2).toInt();
-                    e.text = vq.value(3).toString().trimmed();
-                    e.textN = bibleNormalize(e.text);
-                    remoteIndex.append(e);
-                }
-            }
-            remoteIndexBibleId = bibleId;
-            remoteIndexChanges = changes;
-        }
-
         QHash<int, QString> names;
         for (const BibleBook &b : books)
             names.insert(b.bookId.toInt(), b.book);
 
-        QStringList terms = qn.split(QLatin1Char(' '), Qt::SkipEmptyParts);
-        int found = 0;
-        // First the words as typed; if no verse has them all, a second pass ignores word endings
-        // ("обречен" finds "обречены", "обреченного"), since Russian words change their endings.
-        for (int pass = 0; pass < 2 && found == 0; ++pass)
+        const QList<SmartBibleHit> hits = smartBibleSearch(query, 40);
+        // the text of the found verses in the operator's Bible
+        QHash<qint64, QString> texts;
+        if (!hits.isEmpty())
         {
-        if (pass == 1)
-        {
-            bool changed = false;
-            for (QString &t : terms)
+            QSqlQuery vq;
+            vq.prepare(QStringLiteral("SELECT verse_text FROM BibleVerse WHERE bible_id = ? AND book = ? AND chapter = ? AND verse = ?"));
+            for (const SmartBibleHit &h : hits)
             {
-                if (t.size() > 5)
-                {
-                    t.chop(t.size() > 7 ? 3 : 2);
-                    changed = true;
-                }
+                vq.addBindValue(bibleId);
+                vq.addBindValue(h.book);
+                vq.addBindValue(h.chapter);
+                vq.addBindValue(h.verse);
+                if (vq.exec() && vq.next())
+                    texts.insert(qint64(h.book) * 1000000 + h.chapter * 1000 + h.verse, vq.value(0).toString().trimmed());
             }
-            if (!changed)
-                break;
         }
-        for (int i = 0; i < remoteIndex.size() && found < 40; ++i)
+        for (const SmartBibleHit &h : hits)
         {
-            const RemoteBibleVerse &e = remoteIndex.at(i);
-            bool all = true;
-            for (const QString &t : terms)
-            {
-                if (!e.textN.contains(t))
-                {
-                    all = false;
-                    break;
-                }
-            }
-            if (!all || !names.contains(e.book))
-                continue;
-
+            const QString text = texts.value(qint64(h.book) * 1000000 + h.chapter * 1000 + h.verse);
+            if (!names.contains(h.book) || text.isEmpty())
+                continue; // not in the operator's Bible
             QJsonObject r;
             r.insert(QStringLiteral("kind"), QStringLiteral("text"));
-            r.insert(QStringLiteral("book"), names.value(e.book));
-            r.insert(QStringLiteral("chapter"), e.chapter);
-            r.insert(QStringLiteral("verse"), e.verse);
-            r.insert(QStringLiteral("to"), e.verse);
-            r.insert(QStringLiteral("text"), e.text.left(200));
+            r.insert(QStringLiteral("book"), names.value(h.book));
+            r.insert(QStringLiteral("chapter"), h.chapter);
+            r.insert(QStringLiteral("verse"), h.verse);
+            r.insert(QStringLiteral("to"), h.verse);
+            r.insert(QStringLiteral("text"), text.left(200));
+            r.insert(QStringLiteral("score"), h.score);
             results.append(r);
-            ++found;
-        }
         }
     }
 

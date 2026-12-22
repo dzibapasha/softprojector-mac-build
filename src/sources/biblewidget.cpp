@@ -18,6 +18,7 @@
 ***************************************************************************/
 
 #include "../headers/biblewidget.hpp"
+#include "../headers/biblesmartsearch.hpp"
 #include "ui_biblewidget.h"
 #include "../headers/song.hpp"
 //#include <time.h>
@@ -33,6 +34,8 @@ BibleWidget::BibleWidget(QWidget *parent) :
     QWidget(parent), ui(new Ui::BibleWidget)
 {
     ui->setupUi(this);
+    ui->comboBoxSearchType->addItem(QStringLiteral("Smart search"));
+    ui->comboBoxSearchType->setCurrentIndex(smartSearchIndex());
     on_hide_result_button_clicked();
 
     chapter_validator = new QIntValidator(1, 1, ui->chapter_ef);
@@ -331,6 +334,34 @@ void BibleWidget::on_search_button_clicked()
     int type = ui->comboBoxSearchType->currentIndex();
     int range = ui->comboBoxSearchRange->currentIndex();
 
+    if (type == smartSearchIndex())
+    {
+        // Smart search: a few remembered words, in any order and form, in any of the Bibles;
+        // the verses are listed in the operator's Bible, the best match first.
+        int onlyBook = 0, onlyChapter = 0;
+        if (range >= 1 && ui->listBook->currentItem())
+            onlyBook = bible.books.at(bible.getCurrentBookRow(ui->listBook->currentItem()->text())).bookId.toInt();
+        if (range == 2 && ui->listChapterNum->currentItem())
+            onlyChapter = ui->listChapterNum->currentItem()->text().toInt();
+        const QList<SmartBibleHit> hits = smartBibleSearch(ui->search_ef->text(), 60, onlyBook, onlyChapter);
+        QHash<qint64, const BibleVerse *> byPlace;
+        for (const BibleVerse &bv : std::as_const(bible.operatorBible))
+            byPlace.insert(qint64(bv.book) * 1000000 + bv.chapter * 1000 + bv.verseNumber, &bv);
+        search_results.clear();
+        for (const SmartBibleHit &h : hits)
+        {
+            const BibleVerse *bv = byPlace.value(qint64(h.book) * 1000000 + h.chapter * 1000 + h.verse, nullptr);
+            if (bv)
+                bible.addSearchResult(*bv, search_results);
+        }
+        const QStringList stems = smartBibleStems(ui->search_ef->text());
+        QStringList esc;
+        for (const QString &st : stems)
+            esc << QRegularExpression::escape(st);
+        highlight->highlighter->setHighlightText(esc.isEmpty() ? QString() : QStringLiteral("\\b(") + esc.join(QLatin1Char('|')) + QStringLiteral(")"));
+        type = -1; // the lists below are filled as for the other kinds of search
+    }
+
     QRegularExpression rx, rxh;
     rx.setPatternOptions(QRegularExpression::CaseInsensitiveOption | QRegularExpression::UseUnicodePropertiesOption);
     rxh.setPatternOptions(QRegularExpression::CaseInsensitiveOption | QRegularExpression::UseUnicodePropertiesOption);
@@ -361,9 +392,12 @@ void BibleWidget::on_search_button_clicked()
         rxh.setPattern("\\b("+search_text+")\\b");
     }
 
-    highlight->highlighter->setHighlightText(rxh.pattern()); // set highlighting rule
+    if (type >= 0)
+        highlight->highlighter->setHighlightText(rxh.pattern()); // set highlighting rule
 
-    if(range == 0) // Search entire Bible
+    if (type < 0)
+        ; // smart search: done above
+    else if(range == 0) // Search entire Bible
         search_results = bible.searchBible((type == 4),rx);
     else if(range == 1) // Search current book only
         search_results = bible.searchBible((type == 4),rx,
@@ -585,4 +619,10 @@ void BibleWidget::setBibleSearchActive()
 {
     ui->search_ef->setFocus();
     ui->search_ef->selectAll();
+}
+
+void BibleWidget::setSmartSearchLabel(const QString &text)
+{
+    if (ui->comboBoxSearchType->count() > smartSearchIndex())
+        ui->comboBoxSearchType->setItemText(smartSearchIndex(), text);
 }

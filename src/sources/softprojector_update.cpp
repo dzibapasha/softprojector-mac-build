@@ -48,7 +48,7 @@ void SoftProjector::retranslateUpdater()
         return;
     const QString lang = remoteLang();
     updater->setLang(lang);
-    if (updater->latestBuild() > SpUpdater::currentBuild())
+    if (updater->latestBuild() > SpUpdater::currentBuild() && updater->latestBuild() > SpUpdater::skippedBuild())
         updateAction->setText(remoteText(lang, "Install update (build %1)...",
                                          "Установить обновление (сборка %1)...",
                                          "Встановити оновлення (збірка %1)...").arg(updater->latestBuild()));

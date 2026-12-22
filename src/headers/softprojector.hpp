@@ -22,6 +22,7 @@
 
 #include <QMainWindow>
 #include <QJsonObject>
+#include <QDateTime>
 #include "songwidget.hpp"
 #include "biblewidget.hpp"
 #include "announcewidget.hpp"
@@ -218,6 +219,31 @@ public:
                            int *showId, int *count, QString *error);
     bool remoteShowText(const QString &title, const QString &text, bool save, int *savedId);
     void showRemoteDevices();
+    // verses shown on the screen now and just before (double click adds verses to a range)
+    // service programs in the shared folder (softprojector_plans.cpp)
+    void setupPlans();
+    void retranslatePlans();
+    void checkSharedPlans(bool atStart);
+    void openPlanFile(const QString &path);
+    QString plansFolder(bool create = false) const;
+    QMenu *plansMenu = nullptr;
+    QAction *planSaveSharedAction = nullptr;
+    QAction *planOpenSharedAction = nullptr;
+    QAction *planAutoOpenAction = nullptr;
+    QAction *planNewerAction = nullptr;
+    QString planNewerPath;
+    QDateTime planOpenedTime;   // time stamp of the shared file that is open, as it was when read or written
+    class QTimer *planTimer = nullptr;
+    void setupKeys();
+    void retranslateKeys();
+    void setOperatorTextSize(int points);
+    int operatorNormalSize() const;
+    int operatorTextSize = 0;
+    QAction *biggerTextAction = nullptr;
+    QAction *smallerTextAction = nullptr;
+    QAction *normalTextAction = nullptr;
+    QList<int> shownBibleRows;
+    QList<int> prevShownBibleRows;
     void remoteTabletNote(const QString &ip, const QString &text);
 private:
     QLabel *remoteStatusLabel = nullptr;
@@ -309,7 +335,8 @@ private slots:
     void on_actionSaveScheduleAs_triggered();
     void on_actionCloseSchedule_triggered();
     void openSchedule();
-    void saveSchedule(bool overWrite);
+    void saveSchedule(bool overWrite);      // also safe for a file in the shared folder
+    void saveScheduleFile(bool overWrite);  // writes schedule_file_path itself
     void saveScheduleNew(QSqlQuery &q);
     void saveScheduleItemNew(QSqlQuery &q, int scid, const BibleHistory &b);
     void saveScheduleItemNew(QSqlQuery &q, int scid, const Song &s);
