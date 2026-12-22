@@ -31,7 +31,10 @@ jobs:
         with:
           version: '6.8.*'
           modules: 'qtmultimedia'
-          cache: true
+          # on our own Mac: the Mac's own Python is used and Qt stays in the runner's folder
+          cache: ${{ runner.environment == 'github-hosted' }}
+          setup-python: ${{ runner.environment == 'github-hosted' }}
+          dir: ${{ runner.environment == 'github-hosted' && runner.workspace || format('{0}/../qt', github.workspace) }}
 
       # Speech recognition (whisper.cpp) for "Hints from the broadcast sound": built for Apple Silicon
       # (with Metal, the graphics chip) and for Intel, then joined into universal libraries.
