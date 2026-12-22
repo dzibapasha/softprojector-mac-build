@@ -27,14 +27,30 @@ jobs:
           /tmp/pdftest /tmp/test.pdf 2>&1 | tee pdf-test.log
 
       - name: Install Qt 6
+        if: runner.environment == 'github-hosted'
         uses: jurplel/install-qt-action@v4
         with:
           version: '6.8.*'
           modules: 'qtmultimedia'
-          # on our own Mac: the Mac's own Python is used and Qt stays in the runner's folder
-          cache: ${{ runner.environment == 'github-hosted' }}
-          setup-python: ${{ runner.environment == 'github-hosted' }}
-          dir: ${{ runner.environment == 'github-hosted' && runner.workspace || format('{0}/../qt', github.workspace) }}
+          cache: true
+
+      # On our own Mac: Qt is downloaded once (with its own Python through uv, nothing is installed
+      # system-wide) and kept in ~/actions-runner/qt for the next builds.
+      - name: Install Qt 6 (own Mac)
+        if: runner.environment != 'github-hosted'
+        run: |
+          set -e
+          QT_VER=6.8.3
+          QT_DIR="$HOME/actions-runner/qt"
+          if [ ! -x "$QT_DIR/$QT_VER/macos/bin/qmake" ]; then
+            if ! command -v uv >/dev/null && [ ! -x "$HOME/.local/bin/uv" ]; then
+              curl -LsSf https://astral.sh/uv/install.sh | sh
+            fi
+            export PATH="$HOME/.local/bin:$PATH"
+            uvx --python 3.13 --from aqtinstall aqt install-qt mac desktop $QT_VER clang_64 -m qtmultimedia -O "$QT_DIR"
+          fi
+          echo "$QT_DIR/$QT_VER/macos/bin" >> "$GITHUB_PATH"
+          "$QT_DIR/$QT_VER/macos/bin/qmake" -v
 
       # Speech recognition (whisper.cpp) for "Hints from the broadcast sound": built for Apple Silicon
       # (with Metal, the graphics chip) and for Intel, then joined into universal libraries.
