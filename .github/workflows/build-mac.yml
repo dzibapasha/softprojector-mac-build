@@ -4,7 +4,7 @@ on:
   workflow_dispatch:      # ручной запуск кнопкой "Run workflow"
     inputs:
       runner:
-        description: 'macOS runner (macos-15, macos-14, macos-15-intel)'
+        description: 'macOS runner (macos-15, macos-26, macos-15-intel, or self-hosted = our own Mac)'
         default: 'macos-15'
   push:
     branches: [ main, master ]
@@ -46,6 +46,12 @@ jobs:
         if: steps.whisper-cache.outputs.cache-hit != 'true'
         run: |
           set -e
+          # a Mac of our own may have no cmake: it is installed for this user only
+          if ! command -v cmake >/dev/null; then
+            python3 -m pip install --user -q cmake
+            export PATH="$(python3 -m site --user-base)/bin:$PATH"
+          fi
+          rm -rf /tmp/whisper-src /tmp/wb-arm64 /tmp/wb-x86_64
           git clone -q --depth 1 --branch v1.9.6 https://github.com/ggml-org/whisper.cpp /tmp/whisper-src
           for ARCH in arm64 x86_64; do
             if [ "$ARCH" = arm64 ]; then METAL=ON; else METAL=OFF; fi
@@ -143,11 +149,14 @@ jobs:
           afconvert -f WAVE -d LEI16@16000 /tmp/v.aiff /tmp/v.wav
           curl -sL --fail -o /tmp/ggml-small.bin https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small-q5_1.bin
           ls -la /tmp/ggml-small.bin
-          git clone -q --depth 1 https://github.com/thiagobodruk/bible /tmp/biblejson
+          rm -rf /tmp/biblejson && git clone -q --depth 1 https://github.com/thiagobodruk/bible /tmp/biblejson
           python3 tools/make_test_bible.py "$APP/Contents/MacOS/spData.sqlite" /tmp/biblejson/json/ru_synod.json
           export QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software SOFTPROJECTOR_REMOTE_TEST_PIN=123456
           SOFTPROJECTOR_VOICE_TEST_WAV=/tmp/v.wav SOFTPROJECTOR_VOICE_MODEL=/tmp/ggml-small.bin \
-            timeout 600 "$APP/Contents/MacOS/SoftProjector" > voice-test.log 2>&1 || true
+            "$APP/Contents/MacOS/SoftProjector" > voice-test.log 2>&1 &
+          PID=$!
+          for i in $(seq 1 600); do kill -0 $PID 2>/dev/null || break; sleep 1; done
+          kill $PID 2>/dev/null || true
           grep -a "VOICE" voice-test.log || tail -30 voice-test.log
           grep -a "VOICE HINT" voice-test.log | grep -q "Иоанна 3:16" && echo "VOICE TEST: John 3:16 found"
           grep -a "VOICE HINT" voice-test.log | grep -q "Тестовая песня" && echo "VOICE TEST: song 7 found"
