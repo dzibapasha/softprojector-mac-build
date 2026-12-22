@@ -167,11 +167,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp SoftProjector-mac-arm64.zip SoftProjector-mac.zip
-          gh release create "build-${{ github.run_number }}" SoftProjector-mac.zip \
-            --repo "${{ github.repository }}" --target "${{ github.sha }}" --latest \
-            --title "SoftProjector NEW, build ${{ github.run_number }}" \
-            --notes-file RELEASE_NOTES.md
+          python3 tools/publish_release.py "${{ github.repository }}" "build-${{ github.run_number }}" "${{ github.sha }}" \
+            "SoftProjector NEW, build ${{ github.run_number }}" RELEASE_NOTES.md SoftProjector-mac-arm64.zip
 
       # The real program asks GitHub for the newest release, the same way "Check for updates" does.
       - name: Update check test
