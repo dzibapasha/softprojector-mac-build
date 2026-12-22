@@ -2,6 +2,10 @@ name: Build SoftProjector for macOS
 
 on:
   workflow_dispatch:      # ручной запуск кнопкой "Run workflow"
+    inputs:
+      runner:
+        description: 'macOS runner (macos-15, macos-14, macos-15-intel)'
+        default: 'macos-15'
   push:
     branches: [ main, master ]
 
@@ -9,7 +13,7 @@ jobs:
   build:
     permissions:
       contents: write     # to publish the build as a GitHub Release (used by "Check for updates")
-    runs-on: macos-15   # Mac с Apple Silicon; программа собирается сразу для Apple Silicon и Intel
+    runs-on: ${{ inputs.runner || 'macos-15' }}   # Mac с Apple Silicon; программа собирается сразу для Apple Silicon и Intel
     steps:
       - uses: actions/checkout@v4
 
