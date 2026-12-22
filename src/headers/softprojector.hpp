@@ -220,6 +220,28 @@ public:
     bool remoteShowText(const QString &title, const QString &text, bool save, int *savedId);
     void showRemoteDevices();
     // verses shown on the screen now and just before (double click adds verses to a range)
+    // hints from the broadcast sound (softprojector_voice.cpp)
+    void setupVoice();
+    void retranslateVoice();
+    void voiceToggle(bool on);
+    void voiceHeard(const QString &text);
+    void voiceAddBibleHint(int bookId, int chapter, int verse, int to, bool read);
+    void voiceAddSongHint(int songId, const QString &label);
+    void voiceShowHint(class QListWidgetItem *item);
+    bool voiceEnsureModel();
+    void voiceFillDevices();
+    class VoiceListener *voice = nullptr;
+    class QDockWidget *voiceDock = nullptr;
+    class QPushButton *voiceStartBtn = nullptr;
+    class QPushButton *voiceShowBtn = nullptr;
+    class QComboBox *voiceDeviceBox = nullptr;
+    class QComboBox *voiceLangBox = nullptr;
+    class QProgressBar *voiceLevelBar = nullptr;
+    class QLabel *voiceHeardLabel = nullptr;
+    class QLabel *voiceDevLabel = nullptr;
+    class QLabel *voiceLangLabel = nullptr;
+    class QListWidget *voiceHintList = nullptr;
+    QAction *voiceDockAction = nullptr;
     // service programs in the shared folder (softprojector_plans.cpp)
     void setupPlans();
     void retranslatePlans();

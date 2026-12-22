@@ -104,8 +104,13 @@ SOURCES += sources/main.cpp \
     sources/softprojector_devices.cpp \
     sources/softprojector_keys.cpp \
     sources/softprojector_plans.cpp \
-    sources/biblesmartsearch.cpp
+    sources/biblesmartsearch.cpp \
+    sources/voicematch.cpp \
+    sources/voicelistener.cpp \
+    sources/softprojector_voice.cpp
 HEADERS += headers/biblesmartsearch.hpp \
+    headers/voicelistener.hpp \
+    headers/voicematch.hpp \
     headers/softprojector.hpp \
     headers/songwidget.hpp \
     headers/biblewidget.hpp \
@@ -206,6 +211,25 @@ macx {
     OBJECTIVE_SOURCES += sources/appnap_mac.mm \
         sources/pdfrender_mac.mm
     LIBS += -framework Foundation -framework CoreGraphics
+}
+
+# Speech recognition for "Hints from the broadcast sound" (whisper.cpp, built by the build server).
+# Without it the program builds as before and the panel says that recognition is not available.
+WHISPER_DIR = $$(SP_WHISPER_DIR)
+!isEmpty(WHISPER_DIR):exists($$WHISPER_DIR/include/whisper.h) {
+    message("Speech recognition: $$WHISPER_DIR")
+    DEFINES += SP_HAVE_WHISPER
+    INCLUDEPATH += $$WHISPER_DIR/include
+    WLIBS = -lwhisper -lggml
+    exists($$WHISPER_DIR/lib/libggml-cpu.a): WLIBS += -lggml-cpu
+    exists($$WHISPER_DIR/lib/libggml-blas.a): WLIBS += -lggml-blas
+    exists($$WHISPER_DIR/lib/libggml-metal.a): WLIBS += -lggml-metal
+    WLIBS += -lggml-base
+    macx {
+        LIBS += -L$$WHISPER_DIR/lib $$WLIBS -framework Accelerate -framework Metal -framework MetalKit
+    } else {
+        LIBS += -L$$WHISPER_DIR/lib -Wl,--start-group $$WLIBS -Wl,--end-group -lpthread
+    }
 }
 
 win32 {

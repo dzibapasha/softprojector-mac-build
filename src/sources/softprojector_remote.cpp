@@ -863,6 +863,7 @@ void SoftProjector::setupRemote()
     setupReports();
     setupKeys();
     setupPlans();
+    setupVoice();
     retranslateRemote();
 }
 
@@ -1004,6 +1005,7 @@ void SoftProjector::retranslateRemote()
     retranslateSync();
     retranslateKeys();
     retranslatePlans();
+    retranslateVoice();
     retranslateReports();
     remoteLockAction->setText(remoteText(lang, "Lock tablets (view only)",
                                          "Заблокировать планшеты (только просмотр)",

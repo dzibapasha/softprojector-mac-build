@@ -9,7 +9,7 @@ jobs:
   build:
     permissions:
       contents: write     # to publish the build as a GitHub Release (used by "Check for updates")
-    runs-on: macos-15-intel   # очередь на Mac с Apple Silicon переполнена; программа собирается сразу для Intel и Apple Silicon
+    runs-on: macos-15   # Mac с Apple Silicon; программа собирается сразу для Apple Silicon и Intel
     steps:
       - uses: actions/checkout@v4
 
@@ -29,8 +29,45 @@ jobs:
           modules: 'qtmultimedia'
           cache: true
 
+      # Speech recognition (whisper.cpp) for "Hints from the broadcast sound": built for Apple Silicon
+      # (with Metal, the graphics chip) and for Intel, then joined into universal libraries.
+      - name: Cache speech recognizer
+        id: whisper-cache
+        uses: actions/cache@v4
+        with:
+          path: /tmp/whisper
+          key: whisper-v1.9.6-universal-1
+
+      - name: Build speech recognizer
+        if: steps.whisper-cache.outputs.cache-hit != 'true'
+        run: |
+          set -e
+          git clone -q --depth 1 --branch v1.9.6 https://github.com/ggml-org/whisper.cpp /tmp/whisper-src
+          for ARCH in arm64 x86_64; do
+            if [ "$ARCH" = arm64 ]; then METAL=ON; else METAL=OFF; fi
+            cmake -S /tmp/whisper-src -B /tmp/wb-$ARCH -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=$ARCH \
+              -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0 -DBUILD_SHARED_LIBS=OFF -DWHISPER_BUILD_EXAMPLES=OFF \
+              -DWHISPER_BUILD_TESTS=OFF -DWHISPER_BUILD_SERVER=OFF -DGGML_NATIVE=OFF -DGGML_OPENMP=OFF \
+              -DGGML_METAL=$METAL -DGGML_METAL_EMBED_LIBRARY=ON -DGGML_BLAS=ON > /tmp/wb-$ARCH.log
+            cmake --build /tmp/wb-$ARCH -j4 >> /tmp/wb-$ARCH.log || { tail -40 /tmp/wb-$ARCH.log; exit 1; }
+          done
+          mkdir -p /tmp/whisper/lib /tmp/whisper/include
+          cp /tmp/whisper-src/include/whisper.h /tmp/whisper-src/ggml/include/*.h /tmp/whisper/include/
+          for f in $(cd /tmp/wb-arm64 && find . -name '*.a'); do
+            b=$(basename "$f")
+            if [ -f "/tmp/wb-x86_64/$f" ]; then
+              lipo -create "/tmp/wb-arm64/$f" "/tmp/wb-x86_64/$f" -output "/tmp/whisper/lib/$b"
+            else
+              cp "/tmp/wb-arm64/$f" "/tmp/whisper/lib/$b"
+            fi
+          done
+          ls -la /tmp/whisper/lib
+          for f in /tmp/whisper/lib/*.a; do lipo -info "$f"; done
+
       - name: Build
         working-directory: src
+        env:
+          SP_WHISPER_DIR: /tmp/whisper
         run: |
           # the build number and the repository the program asks for updates
           printf '#pragma once\n#define SP_BUILD_NUMBER %s\n#define SP_UPDATE_REPO "%s"\n' "${{ github.run_number }}" "${{ github.repository }}" > headers/buildinfo.h
@@ -88,6 +125,29 @@ jobs:
           python3 tools/remote_smoke_test.py http://127.0.0.1:8765 123456 2>&1 | tee smoke-result.log
           kill $APP_PID || true
 
+      # Speaks a Bible reference, a verse and a song number (macOS voice), feeds the sound to the
+      # program and checks the hints it gives. Uses a small model to keep the test quick.
+      - name: Voice hints test
+        continue-on-error: true
+        timeout-minutes: 15
+        run: |
+          APP=/tmp/smoke/SoftProjector.app
+          VOICE=$(say -v '?' | awk '/ru_RU/ {print $1; exit}')
+          echo "Russian voice: $VOICE"
+          if [ -z "$VOICE" ]; then echo "no Russian voice on this machine"; exit 0; fi
+          say -v "$VOICE" -o /tmp/v.aiff "Откроем Евангелие от Иоанна, третья глава, шестнадцатый стих. Ибо так возлюбил Бог мир, что отдал Сына Своего Единородного, дабы всякий верующий в Него, не погиб, но имел жизнь вечную. А теперь споём песню номер семь."
+          afconvert -f WAVE -d LEI16@16000 /tmp/v.aiff /tmp/v.wav
+          curl -sL --fail -o /tmp/ggml-small.bin https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small-q5_1.bin
+          ls -la /tmp/ggml-small.bin
+          git clone -q --depth 1 https://github.com/thiagobodruk/bible /tmp/biblejson
+          python3 tools/make_test_bible.py "$APP/Contents/MacOS/spData.sqlite" /tmp/biblejson/json/ru_synod.json
+          export QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software SOFTPROJECTOR_REMOTE_TEST_PIN=123456
+          SOFTPROJECTOR_VOICE_TEST_WAV=/tmp/v.wav SOFTPROJECTOR_VOICE_MODEL=/tmp/ggml-small.bin \
+            timeout 600 "$APP/Contents/MacOS/SoftProjector" > voice-test.log 2>&1 || true
+          grep -a "VOICE" voice-test.log || tail -30 voice-test.log
+          grep -a "VOICE HINT" voice-test.log | grep -q "Иоанна 3:16" && echo "VOICE TEST: John 3:16 found"
+          grep -a "VOICE HINT" voice-test.log | grep -q "Тестовая песня" && echo "VOICE TEST: song 7 found"
+
       # Every build from main becomes a GitHub Release; the program's "Check for updates" installs it.
       - name: Publish release
         if: github.ref == 'refs/heads/main'
@@ -116,6 +176,7 @@ jobs:
           name: smoke-test
           path: |
             smoke-result.log
+            voice-test.log
             smoke-app.log
             smoke-app-first.log
             update-check.log

@@ -16,6 +16,7 @@
 ***************************************************************************/
 
 #include "../headers/remoteserver.hpp"
+#include "../headers/voicematch.hpp"
 #include "../headers/songbookorder.hpp"
 #include "../headers/song.hpp"
 #include <QPixmap>
@@ -1536,4 +1537,119 @@ void RemoteDialog::accept()
                                         "Веб-пульт не запустився: ") + m_server->lastError());
     }
     QDialog::accept();
+}
+
+// ---------------------------------------------------------------------------
+// songs in words heard from the broadcast
+// ---------------------------------------------------------------------------
+
+QList<QPair<int, QString>> RemoteServer::voiceSongs(const QString &heard)
+{
+    QList<QPair<int, QString>> out;
+    ensureIndex();
+    if (m_index.isEmpty())
+        return out;
+    const QString digits = spokenNumbersToDigits(heard);
+    const QString padded = QLatin1Char(' ') + digits + QLatin1Char(' ');
+
+    // 1. "песня номер 245", "245 песня", "гимн 12" (+ the songbook, if its name was said)
+    static const QRegularExpression numRe(QStringLiteral(
+        "(?:песн\\w*|пісн\\w*|гимн\\w*|гімн\\w*|номер|№)\\s+(?:номер\\s+)?(\\d{1,4})\\b|\\b(\\d{1,4})\\s+(?:песн|пісн|гимн|гімн)"),
+        QRegularExpression::UseUnicodePropertiesOption);
+    QList<int> numbers;
+    auto it = numRe.globalMatch(digits);
+    while (it.hasNext())
+    {
+        const QRegularExpressionMatch m = it.next();
+        const int n = (m.captured(1).isEmpty() ? m.captured(2) : m.captured(1)).toInt();
+        if (n > 0 && !numbers.contains(n))
+            numbers << n;
+    }
+    if (!numbers.isEmpty())
+    {
+        // songbooks in the order chosen in the program; one whose name was said comes first
+        QList<int> bookOrder;
+        QHash<int, QString> bookNames;
+        for (const SongIndexEntry &e : std::as_const(m_index))
+            if (!bookNames.contains(e.bookId))
+                bookNames.insert(e.bookId, e.book);
+        const QStringList order = spSongbookOrder();
+        QList<int> ids = bookNames.keys();
+        std::sort(ids.begin(), ids.end(), [&](int a, int b) {
+            return spSongbookRank(QString::number(a), order, a) < spSongbookRank(QString::number(b), order, b);
+        });
+        int said = 0;
+        for (int id : std::as_const(ids))
+        {
+            for (const QString &w : normalizeForSearch(bookNames.value(id)).split(QLatin1Char(' '), Qt::SkipEmptyParts))
+            {
+                if (w.size() >= 6 && padded.contains(QLatin1Char(' ') + w.left(w.size() - 2)))
+                {
+                    said = id;
+                    break;
+                }
+            }
+            if (said)
+                break;
+        }
+        if (said)
+        {
+            ids.removeAll(said);
+            ids.prepend(said);
+        }
+        for (int n : std::as_const(numbers))
+        {
+            for (int id : std::as_const(ids))
+            {
+                bool found = false;
+                for (const SongIndexEntry &e : std::as_const(m_index))
+                {
+                    if (e.bookId == id && e.number == n)
+                    {
+                        out.append(qMakePair(e.id, QStringLiteral("%1 %2 \u2014 %3").arg(e.book).arg(e.number).arg(e.title)));
+                        found = true;
+                        break;
+                    }
+                }
+                if (found)
+                    break; // the first songbook that has this number
+            }
+        }
+    }
+
+    // 2. the words being sung: runs of 4 words found in the lyrics
+    const QStringList words = normalizeForSearch(heard).split(QLatin1Char(' '), Qt::SkipEmptyParts);
+    if (words.size() >= 6)
+    {
+        QStringList grams;
+        for (int i = 0; i + 4 <= words.size(); ++i)
+            grams << QLatin1Char(' ') + words.mid(i, 4).join(QLatin1Char(' ')) + QLatin1Char(' ');
+        int best = -1, bestCount = 0, second = 0;
+        for (int i = 0; i < m_index.size(); ++i)
+        {
+            const QString t = QLatin1Char(' ') + m_index.at(i).textN + QLatin1Char(' ');
+            int c = 0;
+            for (const QString &g : std::as_const(grams))
+                if (t.contains(g))
+                    ++c;
+            if (c > bestCount)
+            {
+                second = bestCount;
+                bestCount = c;
+                best = i;
+            }
+            else if (c > second)
+                second = c;
+        }
+        if (best >= 0 && bestCount >= 2 && bestCount >= 2 * second)
+        {
+            const SongIndexEntry &e = m_index.at(best);
+            bool dup = false;
+            for (const auto &o : std::as_const(out))
+                dup = dup || o.first == e.id;
+            if (!dup)
+                out.append(qMakePair(e.id, QStringLiteral("%1 %2 \u2014 %3").arg(e.book).arg(e.number).arg(e.title)));
+        }
+    }
+    return out;
 }

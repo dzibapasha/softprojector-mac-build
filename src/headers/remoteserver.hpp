@@ -143,6 +143,10 @@ private:
 
     QJsonObject buildState();
     QJsonObject searchSongs(const QString &query, int bookId = 0, bool startsWith = false);
+public:
+    // Songs mentioned or sung in words heard from the broadcast: (song id, "Book 245 - Title")
+    QList<QPair<int, QString>> voiceSongs(const QString &heard);
+private:
     QJsonObject listSongbooks();
     void ensureIndex();
 

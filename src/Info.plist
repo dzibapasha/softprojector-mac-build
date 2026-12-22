@@ -34,6 +34,8 @@
     <true/>
     <key>NSAppleEventsUsageDescription</key>
     <string>SoftProjector asks Microsoft PowerPoint to turn a presentation into slides. / SoftProjector просит Microsoft PowerPoint превратить презентацию в слайды.</string>
+    <key>NSMicrophoneUsageDescription</key>
+    <string>SoftProjector listens to the broadcast sound to suggest Bible verses and songs. The sound stays on this computer. / SoftProjector слушает звук эфира, чтобы подсказывать стихи и песни. Звук никуда не отправляется.</string>
     <key>NSLocalNetworkUsageDescription</key>
     <string>The web remote lets a phone or tablet on this network control the projector. / Веб-пульт позволяет телефону или планшету в этой сети управлять проектором.</string>
 </dict>
