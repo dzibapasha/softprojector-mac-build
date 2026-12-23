@@ -121,6 +121,15 @@ public:
     bool remoteShowAnnouncement(int id, int slide);
     QJsonObject remoteSongPreview(const QString &title, const QString &text);
     int remoteAddSong(const QString &title, const QString &text, QString *bookName);
+    // a song typed or corrected on the tablet: blocks [{kind: verse|chorus|other, label, text}];
+    // id 0 = a new song in "New songs", otherwise that song is changed. Returns the song id or 0.
+    int remoteSaveSong(int id, const QString &title, const class QJsonArray &blocks, QString *bookName, QString *error);
+    int remoteStoreNewSong(const QString &title, const QString &songText, QString *bookName);
+    bool remoteDeleteSlideShow(int id, QString *name);
+    // hints from the broadcast sound, for the tablet
+    QJsonObject remoteVoice();
+    QJsonObject remoteVoiceState();
+    bool remoteVoiceListen(bool on, QString *error);
     void remoteShowQrCode();
 
 public slots:

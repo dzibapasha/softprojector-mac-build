@@ -58,8 +58,13 @@ QPixmap ImageGenerator::generateEmptyImage()
 
 QPixmap ImageGenerator::generateColorImage(QColor &color)
 {
+    if(!m_colorCache.isNull() && m_colorCache.size() == m_screenSize
+            && m_colorCacheColor == color)
+        return m_colorCache;
     QPixmap pmap(m_screenSize);
     pmap.fill(color);
+    m_colorCache = pmap;
+    m_colorCacheColor = color;
     return pmap;
 }
 

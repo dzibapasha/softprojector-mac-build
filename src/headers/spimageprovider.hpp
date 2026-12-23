@@ -21,6 +21,8 @@
 #define SPIMAGEPROVIDER_HPP
 
 #include <QQuickImageProvider>
+#include <QHash>
+#include <QMutex>
 
 class SpImageProvider : public QQuickImageProvider
 {
@@ -29,10 +31,13 @@ public:
     SpImageProvider();
     QPixmap requestPixmap(const QString &id, QSize *size, const QSize &requestedSize);
 
-    void setPixMap(QPixmap &p);
+    // Every picture is kept under its own id, so a late or repeated
+    // request from the screen always gets the right picture.
+    void setPixMap(const QString &id, const QPixmap &p, const QString &dropId = QString());
 
 private:
-    QPixmap m_pixmap;
+    QHash<QString, QPixmap> m_pixmaps;
+    QMutex m_lock;
 };
 
 

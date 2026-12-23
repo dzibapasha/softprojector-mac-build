@@ -54,6 +54,7 @@ public slots:
     void loadSlideShows();
     SlideShow getCurrentSlideshow();
     bool isSlideShowSelected();
+    bool deleteSlideShowById(int id, QString *name); // from the web remote
     void deleteSlideShow();
     void sendToPreviewFromSchedule(SlideShow &sshow);
     void setSettings(SlideShowSettings &settings){mySettings = settings;}

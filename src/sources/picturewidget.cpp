@@ -287,6 +287,30 @@ void PictureWidget::deleteSlideShow()
     on_pushButtonClearImages_clicked();
 }
 
+bool PictureWidget::deleteSlideShowById(int id, QString *name)
+{
+    int row = -1;
+    for (int i = 0; i < slideShows.size(); ++i)
+        if (slideShows.at(i).slideSwId == id)
+            row = i;
+    if (row < 0)
+        return false;
+    if (name)
+        *name = slideShows.at(row).name;
+    const bool wasOpen = (ui->listWidgetSlideShow->currentRow() == row);
+    QSqlQuery sq;
+    sq.prepare(QStringLiteral("DELETE FROM Slides WHERE ss_id = ?"));
+    sq.addBindValue(id);
+    sq.exec();
+    sq.prepare(QStringLiteral("DELETE FROM SlideShows WHERE id = ?"));
+    sq.addBindValue(id);
+    sq.exec();
+    loadSlideShows();
+    if (wasOpen)
+        on_pushButtonClearImages_clicked();
+    return true;
+}
+
 void PictureWidget::on_listWidgetSlideShow_itemSelectionChanged()
 {
     int cRow = ui->listWidgetSlideShow->currentRow();

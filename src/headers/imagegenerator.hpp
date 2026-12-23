@@ -40,6 +40,12 @@ public:
 
     QPixmap generateEmptyImage();
     QPixmap generateColorImage(QColor &color);
+private:
+    // The same plain color is handed out as the same picture, so the
+    // screen does not fade one black background into another each time.
+    QPixmap m_colorCache;
+    QColor m_colorCacheColor;
+public:
     QPixmap generateBibleImage(Verse verse, BibleSettings &bSets);
     QPixmap generateSongImage(Stanza stanza, SongSettings &sSets);
     QPixmap generateAnnounceImage(AnnounceSlide announce, TextSettings &aSets);

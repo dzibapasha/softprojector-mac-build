@@ -1170,53 +1170,6 @@ void SoftProjector::on_actionSettings_triggered()
 void SoftProjector::on_listShow_doubleClicked(QModelIndex index)
 {
     // Called when the user double clicks on a row in the preview table.
-    // Bible: a double click adds the verse to the verses on the screen (3 shown, double click on 5
-    // shows 3-5); a double click on the first or last verse of such a range takes it away again.
-    // The verses stay in a row, so that the caption ("3-5") is right.
-    if (pType == BIBLE && index.isValid())
-    {
-        const int r = index.row();
-        // the first click of the double click has already shown this verse alone:
-        // the range to grow is the one shown before it
-        QList<int> base = shownBibleRows;
-        if (base == QList<int>{ r } && !prevShownBibleRows.isEmpty())
-            base = prevShownBibleRows;
-        int a = r, b = r;
-        if (!base.isEmpty())
-        {
-            a = base.first();
-            b = base.last();
-            if (r < a)
-                a = r;
-            else if (r > b)
-                b = r;
-            else if (b > a && r == a)
-                a = a + 1;
-            else if (b > a && r == b)
-                b = b - 1;
-            else if (b > a)
-            {
-                a = r; // a verse in the middle: that verse alone
-                b = r;
-            }
-        }
-        ui->rbMultiVerse->setChecked(a != b);
-        ui->listShow->blockSignals(true); // no screen updates while the selection is being set
-        ui->listShow->clearSelection();
-        if (a == b)
-            ui->listShow->setCurrentRow(a);
-        else
-        {
-            ui->listShow->setCurrentRow(b, QItemSelectionModel::NoUpdate);
-            ui->listShow->selectionModel()->select(
-                QItemSelection(ui->listShow->model()->index(a, 0), ui->listShow->model()->index(b, 0)),
-                QItemSelectionModel::Select);
-        }
-        ui->listShow->blockSignals(false);
-        showing = true;
-        updateScreen();
-        return;
-    }
     showing = true;
     updateScreen();
 }

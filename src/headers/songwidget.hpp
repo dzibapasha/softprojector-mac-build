@@ -42,6 +42,8 @@ public:
 public:
     // A song added from the tablet: listed for the operator without changing the selection.
     void remoteAddSong(const Song &song, bool newSongbook);
+    // finds the song in the list (clearing filters if needed), selects it and shows it in the preview
+    bool openSong(int songId);
 
 public slots:
     void retranslateUis();

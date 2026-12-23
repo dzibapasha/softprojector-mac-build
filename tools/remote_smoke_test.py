@@ -129,5 +129,25 @@ code, r = call("/api/cmd", {"cmd": "announce_text", "title": "", "text": "Smoke 
 live = (r.get("state") or {}).get("live", {}) if isinstance(r, dict) else {}
 check("typed announcement shown, 2 slides", code == 200 and live.get("type") == "announce" and live.get("count") == 2, r)
 
+# build 32: songs saved as blocks, song corrected from the tablet, slide show deleted, voice hints
+code, r = call("/api/song_save", {"id": 0, "title": "Smoke edit", "blocks": [
+    {"kind": "verse", "text": "line A\n3 куплет:\nline B https://example.org/1"}, {"kind": "chorus", "text": "la la"}]})
+check("song_save: new song", code == 200 and r.get("id", 0) > 0, r)
+nid = r.get("id", 0) if isinstance(r, dict) else 0
+code, song = call("/api/song?id=%d" % nid)
+blocks = song.get("blocks", []) if isinstance(song, dict) else []
+check("song_save: part names and links removed", code == 200 and len(blocks) == 2 and blocks[0]["text"] == "line A\nline B", song)
+code, r = call("/api/song_save", {"id": nid, "title": "Smoke edit 2", "blocks": [{"kind": "verse", "text": "only verse"}]})
+code2, song = call("/api/song?id=%d" % nid)
+check("song_save: song corrected", code == 200 and song.get("title") == "Smoke edit 2" and len(song.get("blocks", [])) == 1, song)
+code, r = call("/api/slides")
+shows = r.get("slideshows", []) if isinstance(r, dict) else []
+if shows:
+    code, r = call("/api/cmd", {"cmd": "slides_delete", "id": shows[-1]["id"]})
+    code2, r2 = call("/api/slides")
+    check("slides_delete", code == 200 and len(r2.get("slideshows", [])) == len(shows) - 1, r2)
+code, r = call("/api/voice")
+check("voice hints answer", code == 200 and isinstance(r.get("hints"), list), r)
+
 print("\nRESULT:", "ALL PASSED" if not failed else "%d FAILED" % failed)
 sys.exit(1 if failed else 0)

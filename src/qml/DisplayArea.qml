@@ -390,14 +390,19 @@ Rectangle {
         NumberAnimation{ target: dispArea; properties: "rotation1"; from:270; to:360; duration: 1000}
     }
 
+    // A new picture can come before the last change has finished
+    // (fast stepping, several taps on the tablet). Finish every running
+    // change at once, so the old text is fully gone and never stays
+    // half visible under the new one.
     function stopTransitions()
     {
-        seqFade1to2.stop()
-        seqFade2to1.stop()
-        parFade1to2.stop()
-        parFade2to1.stop()
-        parBackFade1to2.stop()
-        parBackFade2to1.stop()
+        var anims = [seqFade1to2, seqFade2to1, parFade1to2, parFade2to1,
+                     parBackFade1to2, parBackFade2to1,
+                     moveTextX1to2, moveTextX2to1, moveTextY1to2, moveTextY2to1,
+                     moveBackX1to2, moveBackX2to1, moveBackY1to2, moveBackY2to1]
+        for (var i = 0; i < anims.length; ++i)
+            if (anims[i].running)
+                anims[i].complete()
     }
 
     function transitionText1to2(tranType)

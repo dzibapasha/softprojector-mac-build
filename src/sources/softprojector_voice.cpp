@@ -22,6 +22,8 @@
 #include <QKeyEvent>
 #include <QLabel>
 #include <QListWidget>
+#include <QJsonArray>
+#include <QJsonObject>
 #include <QMediaDevices>
 #include <QMessageBox>
 #include <QNetworkAccessManager>
@@ -122,9 +124,14 @@ void SoftProjector::setupVoice()
     });
     connect(voiceHintList, &QListWidget::itemDoubleClicked, this, &SoftProjector::voiceShowHint);
     connect(voiceHintList, &QListWidget::itemActivated, this, &SoftProjector::voiceShowHint);
-    // one click: the verse is opened in the Bible tab (not on the screen yet)
+    // one click: the verse is opened in the Bible tab, the song in the Songs tab (not on the screen yet)
     connect(voiceHintList, &QListWidget::itemClicked, this, [this](QListWidgetItem *it) {
-        if (it && it->data(RoleKind).toInt() == HintBible)
+        if (it && it->data(RoleKind).toInt() == HintSong)
+        {
+            ui->projectTab->setCurrentWidget(songWidget);
+            songWidget->openSong(it->data(RoleSong).toInt());
+        }
+        else if (it && it->data(RoleKind).toInt() == HintBible)
         {
             ui->projectTab->setCurrentWidget(bibleWidget);
             const int verse = qMax(1, it->data(RoleVerse).toInt());
@@ -491,4 +498,81 @@ void SoftProjector::voiceShowHint(QListWidgetItem *item)
     }
     else if (item->data(RoleKind).toInt() == HintSong)
         remoteShowSongById(item->data(RoleSong).toInt(), 0);
+}
+
+// ---------------------------------------------------------------------------
+// The same hints on the tablet (web remote)
+// ---------------------------------------------------------------------------
+
+QJsonObject SoftProjector::remoteVoiceState()
+{
+    QJsonObject o;
+    o.insert(QStringLiteral("available"), VoiceListener::available());
+    o.insert(QStringLiteral("on"), voiceStartBtn && voiceStartBtn->isChecked());
+    QStringList keys;
+    if (voiceHintList)
+        for (int i = 0; i < voiceHintList->count(); ++i)
+            keys << voiceHintList->item(i)->data(RoleKey).toString();
+    o.insert(QStringLiteral("sig"), QString::number(qHash(keys.join(QLatin1Char('|'))), 36));
+    return o;
+}
+
+QJsonObject SoftProjector::remoteVoice()
+{
+    QJsonObject o = remoteVoiceState();
+    o.insert(QStringLiteral("ok"), true);
+    o.insert(QStringLiteral("model"), QFileInfo(VoiceListener::modelPath()).size() >= VoiceListener::modelMinBytes());
+    QJsonArray hints;
+    if (voiceHintList)
+    {
+        for (int i = 0; i < voiceHintList->count(); ++i)
+        {
+            const QListWidgetItem *it = voiceHintList->item(i);
+            QJsonObject h;
+            QString text = it->text();
+            // the program's list starts each line with a picture (📖 / 🎵): the tablet draws its own
+            const int sp = text.indexOf(QLatin1Char(' '));
+            if (sp > 0 && sp <= 3)
+                text = text.mid(sp).trimmed();
+            h.insert(QStringLiteral("text"), text);
+            if (it->data(RoleKind).toInt() == HintBible)
+            {
+                h.insert(QStringLiteral("kind"), QStringLiteral("bible"));
+                h.insert(QStringLiteral("book"), it->data(RoleBook).toString());
+                h.insert(QStringLiteral("chapter"), it->data(RoleChapter).toInt());
+                h.insert(QStringLiteral("verse"), it->data(RoleVerse).toInt());
+                h.insert(QStringLiteral("to"), it->data(RoleTo).toInt());
+            }
+            else
+            {
+                h.insert(QStringLiteral("kind"), QStringLiteral("song"));
+                h.insert(QStringLiteral("songId"), it->data(RoleSong).toInt());
+            }
+            hints.append(h);
+        }
+    }
+    o.insert(QStringLiteral("hints"), hints);
+    return o;
+}
+
+bool SoftProjector::remoteVoiceListen(bool on, QString *error)
+{
+    if (!voiceStartBtn || !VoiceListener::available())
+    {
+        if (error)
+            *error = QStringLiteral("unavailable");
+        return false;
+    }
+    // The 550 MB model is downloaded only on the computer (it asks first).
+    if (on && QFileInfo(VoiceListener::modelPath()).size() < VoiceListener::modelMinBytes())
+    {
+        if (error)
+            *error = QStringLiteral("model");
+        return false;
+    }
+    if (voiceStartBtn->isChecked() != on)
+        voiceStartBtn->setChecked(on);   // the same as the button in the program
+    if (on && voiceDock && !voiceDock->isVisible())
+        voiceDock->show();
+    return true;
 }

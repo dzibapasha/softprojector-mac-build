@@ -89,46 +89,29 @@ void ProjectorDisplayScreen::setBackPixmap(QPixmap p, int fillMode)
         break;
     }
 
-    imProvider->setPixMap(p);
     back1to2 = (!back1to2);
 
     QObject *item1 = dispView->rootObject()->findChild<QObject*>("backImage1");
     QObject *item2 = dispView->rootObject()->findChild<QObject*>("backImage2");
     if(item1 && item2)
     {
-        if(back1to2)
-        {
-            backImSwitch2 = (!backImSwitch2);
-            if(backImSwitch2)
-                item2->setProperty("source","image://improvider/imB2a");
-            else
-                item2->setProperty("source","image://improvider/imB2b");
+        QObject *item = back1to2 ? item2 : item1;
+        bool &sw = back1to2 ? backImSwitch2 : backImSwitch1;
+        QString base = back1to2 ? QStringLiteral("imB2") : QStringLiteral("imB1");
+        sw = (!sw);
+        QString id = base + (sw ? "a" : "b");
+        QString oldId = base + (sw ? "b" : "a");
+        imProvider->setPixMap(id, p, oldId);
+        item->setProperty("source", "image://improvider/" + id);
 
-            if(p.height()<imGen.height())
-                item2->setProperty("y",(imGen.height()-p.height())/2);
-            else
-                item2->setProperty("y",0);
-            if(p.width()<imGen.width())
-                item2->setProperty("x",(imGen.width()-p.width())/2);
-            else
-                item2->setProperty("x",0);
-        }
+        if(p.height()<imGen.height())
+            item->setProperty("y",(imGen.height()-p.height())/2);
         else
-        {
-            backImSwitch1 = (!backImSwitch1);
-            if(backImSwitch1)
-                item1->setProperty("source","image://improvider/imB1a");
-            else
-                item1->setProperty("source","image://improvider/imB1b");
-            if(p.height()<imGen.height())
-                item1->setProperty("y",(imGen.height()-p.height())/2);
-            else
-                item1->setProperty("y",0);
-            if(p.width()<imGen.width())
-                item1->setProperty("x",(imGen.width()-p.width())/2);
-            else
-                item1->setProperty("x",0);
-        }
+            item->setProperty("y",0);
+        if(p.width()<imGen.width())
+            item->setProperty("x",(imGen.width()-p.width())/2);
+        else
+            item->setProperty("x",0);
     }
 }
 
@@ -144,29 +127,20 @@ void ProjectorDisplayScreen::setBackPixmap(QPixmap p, QColor c)
 
 void ProjectorDisplayScreen::setTextPixmap(QPixmap p)
 {
-    imProvider->setPixMap(p);
     text1to2 = (!text1to2);
 
     QObject *item1 = dispView->rootObject()->findChild<QObject*>("textImage1");
     QObject *item2 = dispView->rootObject()->findChild<QObject*>("textImage2");
     if(item1 && item2)
     {
-        if(text1to2)
-        {
-            textImSwitch2 = (!textImSwitch2);
-            if(textImSwitch2)
-                item2->setProperty("source","image://improvider/imT2a");
-            else
-                item2->setProperty("source","image://improvider/imT2b");
-        }
-        else
-        {
-            textImSwitch1 = (!textImSwitch1);
-            if(textImSwitch1)
-                item1->setProperty("source","image://improvider/imT1a");
-            else
-                item1->setProperty("source","image://improvider/imT1b");
-        }
+        QObject *item = text1to2 ? item2 : item1;
+        bool &sw = text1to2 ? textImSwitch2 : textImSwitch1;
+        QString base = text1to2 ? QStringLiteral("imT2") : QStringLiteral("imT1");
+        sw = (!sw);
+        QString id = base + (sw ? "a" : "b");
+        QString oldId = base + (sw ? "b" : "a");
+        imProvider->setPixMap(id, p, oldId);
+        item->setProperty("source", "image://improvider/" + id);
     }
 }
 

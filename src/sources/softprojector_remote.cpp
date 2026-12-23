@@ -74,6 +74,107 @@ static QJsonObject songToJson(Song song)
     return o;
 }
 
+// A line that only names a part of a song: "3 куплет:", "Припев:", "Chorus 2".
+static const QRegularExpression &partNameLine()
+{
+    static const QRegularExpression re(QStringLiteral(
+        "^((\\d{1,2})\\s*[-–.]?\\s*(й|-й|ий)?\\s*)?(куплет|verse|strophe|припев|приспів|chorus|refrain)(\\s*\\d{1,2})?\\s*[:.]?$"),
+        QRegularExpression::CaseInsensitiveOption);
+    return re;
+}
+
+// The song as it is kept (the chorus only once), cut into blocks for editing on the tablet.
+static QJsonArray songEditBlocks(const QString &songText)
+{
+    QJsonArray out;
+    QString label;
+    QStringList lines;
+    auto flush = [&]() {
+        const QString text = lines.join(QLatin1Char('\n')).trimmed();
+        if (text.isEmpty())
+            return;
+        const QString bare = label.startsWith(QLatin1Char('&')) ? label.mid(1) : label;
+        QString kind = QStringLiteral("verse");
+        if (isStanzaRefrainTitle(bare))
+            kind = QStringLiteral("chorus");
+        else if (!bare.isEmpty() && !isStanzaVerseTitle(bare))
+            kind = QStringLiteral("other");
+        QJsonObject b;
+        b.insert(QStringLiteral("kind"), kind);
+        b.insert(QStringLiteral("label"), label);
+        b.insert(QStringLiteral("text"), text);
+        out.append(b);
+    };
+    const QStringList all = QString(songText).remove(QLatin1Char('\r')).split(QLatin1Char('\n'));
+    for (const QString &line : all)
+    {
+        if (isStanzaTitle(line.trimmed()))
+        {
+            flush();
+            label = line.trimmed();
+            lines.clear();
+            continue;
+        }
+        lines << line;
+    }
+    flush();
+    return out;
+}
+
+static QString stanzaWord(const QString &lang, const QString &kind)
+{
+    if (kind == QLatin1String("chorus"))
+        return lang == QLatin1String("en") ? QStringLiteral("Chorus")
+             : lang == QLatin1String("ua") ? QStringLiteral("Приспів") : QStringLiteral("Припев");
+    if (kind == QLatin1String("other"))
+        return lang == QLatin1String("en") ? QStringLiteral("Insert") : QStringLiteral("Вставка");
+    return lang == QLatin1String("en") ? QStringLiteral("Verse") : QStringLiteral("Куплет");
+}
+
+// Blocks from the tablet's editor back to SoftProjector's song text; verses are numbered again.
+static QString songTextFromBlocks(const QJsonArray &blocks, const QString &lang)
+{
+    static const QRegularExpression urlRe(QStringLiteral("(https?://|www\\.)\\S+"), QRegularExpression::CaseInsensitiveOption);
+    QStringList out;
+    int verseNo = 0;
+    bool chorusDone = false;
+    for (const QJsonValue &v : blocks)
+    {
+        const QJsonObject b = v.toObject();
+        QStringList lines;
+        const QStringList raw = b.value(QStringLiteral("text")).toString().left(5000).split(QLatin1Char('\n'));
+        for (QString l : raw)
+        {
+            l.remove(QLatin1Char('\r'));
+            l.remove(urlRe);
+            l = l.trimmed();
+            if (!l.isEmpty() && !isStanzaTitle(l) && !partNameLine().match(l).hasMatch())
+                lines << l;
+        }
+        if (lines.isEmpty())
+            continue;
+        const QString kind = b.value(QStringLiteral("kind")).toString();
+        QString label;
+        if (kind == QLatin1String("chorus"))
+        {
+            if (chorusDone)
+                continue;            // the program repeats the chorus by itself
+            chorusDone = true;
+            label = stanzaWord(lang, kind);
+        }
+        else if (kind == QLatin1String("other"))
+        {
+            label = b.value(QStringLiteral("label")).toString().simplified();
+            if (!isStanzaSlideTitle(label))
+                label = stanzaWord(lang, kind);
+        }
+        else
+            label = stanzaWord(lang, QStringLiteral("verse")) + QLatin1Char(' ') + QString::number(++verseNo);
+        out << label + QLatin1Char('\n') + lines.join(QLatin1Char('\n'));
+    }
+    return out.join(QLatin1Char('\n'));
+}
+
 static bool songLooksValid(const Song &song)
 {
     return !(song.title.isEmpty() && song.songText.isEmpty());
@@ -157,6 +258,7 @@ QJsonObject SoftProjector::remoteState()
         lists.insert(QStringLiteral("ann"), QString::number(qHash(parts.join(QLatin1Char('|'))), 36));
     }
     state.insert(QStringLiteral("lists"), lists);
+    state.insert(QStringLiteral("voice"), remoteVoiceState());
 
     QJsonArray plan;
     for (int i = 0; i < schedule.size(); ++i)
@@ -193,7 +295,9 @@ QJsonObject SoftProjector::remoteSongJsonById(int songId)
         return QJsonObject();
 
     song.songbook_name = songbookNameById(song.songbook_id);
-    return songToJson(song);
+    QJsonObject o = songToJson(song);
+    o.insert(QStringLiteral("blocks"), songEditBlocks(song.songText));
+    return o;
 }
 
 QJsonObject SoftProjector::remoteSongJsonFromPlan(int index)
@@ -423,8 +527,10 @@ static QStringList formatPastedSong(QString text, const QString &lang, QString *
         static const QRegularExpression extraTok(QStringLiteral("^(\\||-+|x\\d|х\\d|\\d+х|\\d+x|:|\\.|N\\.?C\\.?)$"));
         QStringList kept;
         const QStringList raw = text.split(QLatin1Char('\n'));
+        static const QRegularExpression urlRe(QStringLiteral("(https?://|www\\.)\\S+"), QRegularExpression::CaseInsensitiveOption);
         for (QString line : raw)
         {
+            line.remove(urlRe);      // links copied from the page ("https://holychords.pro/18535")
             line.remove(bracketChord);
             const QStringList toks = line.simplified().split(QLatin1Char(' '), Qt::SkipEmptyParts);
             bool chordsOnly = !toks.isEmpty();
@@ -446,7 +552,9 @@ static QStringList formatPastedSong(QString text, const QString &lang, QString *
         text = kept.join(QLatin1Char('\n'));
     }
 
-    // split into blocks at empty lines
+    // split into blocks at empty lines, and also before a line that only names a part
+    // ("3 куплет:", "Припев:") when the page had no empty lines there
+    const QRegularExpression &labelLine = partNameLine();
     QList<QStringList> blocks;
     QStringList cur;
     const QStringList lines = text.split(QLatin1Char('\n'));
@@ -459,6 +567,11 @@ static QStringList formatPastedSong(QString text, const QString &lang, QString *
                 blocks << cur;
             cur.clear();
             continue;
+        }
+        if (!cur.isEmpty() && labelLine.match(line).hasMatch())
+        {
+            blocks << cur;
+            cur.clear();
         }
         cur << line;
     }
@@ -497,7 +610,7 @@ static QStringList formatPastedSong(QString text, const QString &lang, QString *
 
     static const QRegularExpression chorusRe(QStringLiteral("^(припев|приспів|chorus|refrain)\\s*[:.]?\\s*(.*)$"),
                                             QRegularExpression::CaseInsensitiveOption);
-    static const QRegularExpression verseRe(QStringLiteral("^(куплет|verse)\\s*(\\d*)\\s*[:.]?\\s*(.*)$"),
+    static const QRegularExpression verseRe(QStringLiteral("^(\\d{1,2}\\s*[-–.]?\\s*(й|-й|ий)?\\s*)?(куплет|verse|strophe)\\s*(\\d*)\\s*[:.]?\\s*(.*)$"),
                                            QRegularExpression::CaseInsensitiveOption);
     static const QRegularExpression numRe(QStringLiteral("^(\\d{1,2})\\s*[.)]\\s+(.+)$"));
 
@@ -517,8 +630,8 @@ static QStringList formatPastedSong(QString text, const QString &lang, QString *
         else if ((m = verseRe.match(b.first())).hasMatch())
         {
             b.removeFirst();
-            if (!m.captured(3).isEmpty())
-                b.prepend(m.captured(3));
+            if (!m.captured(5).isEmpty())
+                b.prepend(m.captured(5));
         }
         else if ((m = numRe.match(b.first())).hasMatch())
         {
@@ -598,7 +711,10 @@ QJsonObject SoftProjector::remoteSongPreview(const QString &title, const QString
     {
         QStringList l = b.split(QLatin1Char('\n'));
         QJsonObject v;
-        v.insert(QStringLiteral("label"), l.takeFirst());
+        const QString label = l.takeFirst();
+        v.insert(QStringLiteral("label"), label);
+        v.insert(QStringLiteral("kind"), isStanzaRefrainTitle(label) ? QStringLiteral("chorus")
+                                         : isStanzaVerseTitle(label) ? QStringLiteral("verse") : QStringLiteral("other"));
         v.insert(QStringLiteral("text"), l.join(QLatin1Char('\n')));
         verses.append(v);
     }
@@ -620,7 +736,64 @@ int SoftProjector::remoteAddSong(const QString &title, const QString &text, QStr
     const QString songTitle = pastedSongTitle(title, blocks, detected);
     if (songTitle.isEmpty())
         return 0;
+    return remoteStoreNewSong(songTitle, blocks.join(QLatin1Char('\n')), bookName);
+}
 
+int SoftProjector::remoteSaveSong(int id, const QString &title, const QJsonArray &blocks, QString *bookName, QString *error)
+{
+    const QString lang = remoteLang();
+    const QString text = songTextFromBlocks(blocks, lang);
+    if (text.isEmpty())
+    {
+        if (error)
+            *error = QStringLiteral("No song text");
+        return 0;
+    }
+    QString songTitle = title.simplified().left(120);
+    if (songTitle.isEmpty())
+    {
+        const QStringList l = text.split(QLatin1Char('\n'));
+        songTitle = l.size() > 1 ? l.at(1).simplified().left(120) : QString();
+    }
+    if (songTitle.isEmpty())
+    {
+        if (error)
+            *error = QStringLiteral("No title");
+        return 0;
+    }
+    if (id <= 0)
+        return remoteStoreNewSong(songTitle, text, bookName);
+
+    SongDatabase db;
+    Song song = db.getSong(id);
+    if (!songLooksValid(song))
+    {
+        if (error)
+            *error = QStringLiteral("Song not found");
+        return 0;
+    }
+    QSqlQuery q;
+    q.prepare(QStringLiteral("UPDATE Songs SET title = ?, song_text = ? WHERE id = ?"));
+    q.addBindValue(songTitle);
+    q.addBindValue(text);
+    q.addBindValue(id);
+    if (!q.exec())
+    {
+        if (error)
+            *error = QStringLiteral("Not saved");
+        return 0;
+    }
+    if (bookName)
+        *bookName = songbookNameById(song.songbook_id);
+    songWidget->updateSongFromDatabase(id, id);
+    statusBar()->showMessage(remoteText(lang, "Song corrected on the tablet: %1", "Песня исправлена с планшета: %1",
+                                        "Пісню виправлено з планшета: %1").arg(songTitle), 15000);
+    return id;
+}
+
+int SoftProjector::remoteStoreNewSong(const QString &songTitle, const QString &songText, QString *bookName)
+{
+    const QString lang = remoteLang();
     // All songs from the tablet go to one songbook; the operator sorts them later.
     const QString book = remoteText(lang, "New songs", "Новые песни", "Нові пісні");
     if (bookName)
@@ -662,7 +835,7 @@ int SoftProjector::remoteAddSong(const QString &title, const QString &text, QStr
     song.songbook_name = book;
     song.number = number;
     song.title = songTitle;
-    song.songText = blocks.join(QLatin1Char('\n'));
+    song.songText = songText;
     song.saveNew();
 
     int id = 0;
@@ -687,6 +860,16 @@ int SoftProjector::remoteAddSong(const QString &title, const QString &text, QStr
     return id;
 }
 
+
+bool SoftProjector::remoteDeleteSlideShow(int id, QString *name)
+{
+    if (!pictureWidget->deleteSlideShowById(id, name))
+        return false;
+    statusBar()->showMessage(remoteText(remoteLang(), "Presentation deleted from the tablet: %1",
+                                        "С планшета удалена презентация: %1",
+                                        "З планшета видалено презентацію: %1").arg(name ? *name : QString()), 15000);
+    return true;
+}
 
 QJsonObject SoftProjector::remoteSlideShows()
 {

@@ -29,62 +29,18 @@ static QSettings viewSettings()
 
 void SoftProjector::setupKeys()
 {
-    auto addKey = [this](QKeySequence key, std::function<void()> f) {
-        QShortcut *s = new QShortcut(key, this);
-        s->setContext(Qt::WindowShortcut);
-        connect(s, &QShortcut::activated, this, f);
-    };
-
-    addKey(QKeySequence(Qt::CTRL | Qt::Key_1), [this]() {
-        ui->projectTab->setCurrentWidget(bibleWidget);
-        bibleWidget->setBibleBookActive();
-    });
-    addKey(QKeySequence(Qt::CTRL | Qt::Key_2), [this]() {
-        ui->projectTab->setCurrentWidget(songWidget);
-        songWidget->setSearchActive();
-    });
-    addKey(QKeySequence(Qt::CTRL | Qt::Key_3), [this]() { ui->projectTab->setCurrentWidget(pictureWidget); });
-    addKey(QKeySequence(Qt::CTRL | Qt::Key_4), [this]() { ui->projectTab->setCurrentWidget(mediaPlayer); });
-    addKey(QKeySequence(Qt::CTRL | Qt::Key_5), [this]() { ui->projectTab->setCurrentWidget(announceWidget); });
-    addKey(QKeySequence(Qt::CTRL | Qt::Key_F), [this]() {
-        if (ui->projectTab->currentWidget() == songWidget)
-            songWidget->setSearchActive();
-        else
-        {
-            ui->projectTab->setCurrentWidget(bibleWidget);
-            bibleWidget->setBibleSearchActive();
-        }
-    });
-    // "Go live": the button of the open tab that answers to F5
-    auto goLive = [this]() {
-        QWidget *tab = ui->projectTab->currentWidget();
-        if (!tab)
-            return;
-        const QList<QPushButton *> buttons = tab->findChildren<QPushButton *>();
-        for (QPushButton *b : buttons)
-        {
-            if (b->shortcut() == QKeySequence(Qt::Key_F5) && b->isEnabled() && b->isVisible())
-            {
-                b->click();
-                return;
-            }
-        }
-    };
-    addKey(QKeySequence(Qt::CTRL | Qt::Key_Return), goLive);
-    addKey(QKeySequence(Qt::CTRL | Qt::Key_Enter), goLive);
+    // Build 13 added Cmd+1..5, Cmd+F and Cmd+Return here. They were taken out
+    // again at the church's request: the program works with its original keys.
 
     // View menu: text size of the operator's lists
     ui->menuSongs->addSeparator();
     biggerTextAction = ui->menuSongs->addAction(QString());
-    biggerTextAction->setShortcuts({ QKeySequence(Qt::CTRL | Qt::Key_Equal), QKeySequence(Qt::CTRL | Qt::Key_Plus) });
     biggerTextAction->setMenuRole(QAction::NoRole);
     connect(biggerTextAction, &QAction::triggered, this, [this]() { setOperatorTextSize((operatorTextSize ? operatorTextSize : operatorNormalSize()) + 2); });
     smallerTextAction = ui->menuSongs->addAction(QString());
-    smallerTextAction->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_Minus));
     smallerTextAction->setMenuRole(QAction::NoRole);
     connect(smallerTextAction, &QAction::triggered, this, [this]() { setOperatorTextSize((operatorTextSize ? operatorTextSize : operatorNormalSize()) - 2); });
     normalTextAction = ui->menuSongs->addAction(QString());
-    normalTextAction->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_0));
     normalTextAction->setMenuRole(QAction::NoRole);
     connect(normalTextAction, &QAction::triggered, this, [this]() { setOperatorTextSize(0); });
 
@@ -105,18 +61,6 @@ void SoftProjector::retranslateKeys()
     bibleWidget->setSmartSearchLabel(remoteText(lang, "Smart search (all translations)",
                                                 "Умный поиск (все переводы)", "Розумний пошук (усі переклади)"));
 
-    const QString keysHint = remoteText(lang, "%1 (or fn+%2)", "%1 (или fn+%2)", "%1 (або fn+%2)");
-    const struct { QWidget *w; const char *cmd; const char *f; } tabs[] = {
-        { bibleWidget, "⌘1", "F6" }, { songWidget, "⌘2", "F7" }, { pictureWidget, "⌘3", nullptr },
-        { mediaPlayer, "⌘4", nullptr }, { announceWidget, "⌘5", "F8" } };
-    for (const auto &t : tabs)
-    {
-        const int i = ui->projectTab->indexOf(t.w);
-        if (i < 0)
-            continue;
-        ui->projectTab->setTabToolTip(i, t.f ? keysHint.arg(QString::fromUtf8(t.cmd), QString::fromLatin1(t.f))
-                                             : QString::fromUtf8(t.cmd));
-    }
 }
 
 // Every list, text field and text box of the operator's window gets the chosen size;

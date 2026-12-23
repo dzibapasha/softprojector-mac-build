@@ -26,10 +26,18 @@ SpImageProvider::SpImageProvider() :
 
 QPixmap SpImageProvider::requestPixmap(const QString &id, QSize *size, const QSize &requestedSize)
 {
-    return m_pixmap;
+    Q_UNUSED(requestedSize);
+    QMutexLocker locker(&m_lock);
+    QPixmap p = m_pixmaps.value(id);
+    if (size)
+        *size = p.size();
+    return p;
 }
 
-void SpImageProvider::setPixMap(QPixmap &p)
+void SpImageProvider::setPixMap(const QString &id, const QPixmap &p, const QString &dropId)
 {
-    m_pixmap = p;
+    QMutexLocker locker(&m_lock);
+    m_pixmaps.insert(id, p);
+    if (!dropId.isEmpty())
+        m_pixmaps.remove(dropId);
 }

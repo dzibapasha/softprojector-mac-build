@@ -676,6 +676,7 @@ void RemoteServer::respond(QTcpSocket *s, int code, const QByteArray &contentTyp
     case 403: reason = "Forbidden"; break;
     case 404: reason = "Not Found"; break;
     case 405: reason = "Method Not Allowed"; break;
+    case 409: reason = "Conflict"; break;
     case 413: reason = "Payload Too Large"; break;
     case 423: reason = "Locked"; break;
     case 422: reason = "Unprocessable Content"; break;
@@ -981,6 +982,54 @@ void RemoteServer::handleRequest(QTcpSocket *s, const Request &req)
         return;
     }
 
+    // Hints from the broadcast sound, shown on the tablet too.
+    if (isGet && req.path == QLatin1String("/api/voice"))
+    {
+        respondJson(s, 200, m_sp->remoteVoice());
+        return;
+    }
+
+    // A song typed or corrected on the tablet, already cut into blocks (verse / chorus / other).
+    // A new song may be added while the remote is locked; changing a song may not.
+    if (isPost && req.path == QLatin1String("/api/song_save"))
+    {
+        QJsonParseError parseError;
+        const QJsonDocument doc = QJsonDocument::fromJson(req.body, &parseError);
+        if (parseError.error != QJsonParseError::NoError || !doc.isObject())
+        {
+            respondError(s, 400, "Bad JSON");
+            return;
+        }
+        const QJsonObject o = doc.object();
+        const int id = o.value(QStringLiteral("id")).toInt(0);
+        if (id > 0 && m_locked)
+        {
+            respondError(s, 423, "The remote is locked by the operator");
+            return;
+        }
+        const QJsonArray blocks = o.value(QStringLiteral("blocks")).toArray();
+        if (blocks.size() > 200)
+        {
+            respondError(s, 400, "Too many blocks");
+            return;
+        }
+        QString book, error;
+        const int saved = m_sp->remoteSaveSong(id, o.value(QStringLiteral("title")).toString().left(200), blocks, &book, &error);
+        if (saved <= 0)
+        {
+            respondError(s, error == QLatin1String("Song not found") ? 404 : 400, error.toUtf8().constData());
+            return;
+        }
+        noteDevice(ip, req, true);
+        emit remoteAction(QStringLiteral("%1: %2 song id %3").arg(ip, id > 0 ? QStringLiteral("corrected") : QStringLiteral("added")).arg(saved));
+        QJsonObject res;
+        res.insert(QStringLiteral("ok"), true);
+        res.insert(QStringLiteral("id"), saved);
+        res.insert(QStringLiteral("book"), book);
+        respondJson(s, 200, res);
+        return;
+    }
+
     // "Something is wrong" from a tablet: written to the program's log for the problem report.
     if (isPost && req.path == QLatin1String("/api/report"))
     {
@@ -1094,6 +1143,24 @@ void RemoteServer::handleCommand(QTcpSocket *s, const QString &ip, const QJsonOb
         int savedId = 0;
         ok = m_sp->remoteShowText(title, text, save, &savedId);
         note = QStringLiteral("announcement typed on the device%1").arg(save ? QStringLiteral(", saved") : QString());
+    }
+    else if (cmd == QLatin1String("slides_delete"))
+    {
+        const int id = o.value(QStringLiteral("id")).toInt(-1);
+        QString name;
+        ok = m_sp->remoteDeleteSlideShow(id, &name);
+        note = QStringLiteral("deleted slide show \"%1\"").arg(name);
+    }
+    else if (cmd == QLatin1String("voice"))
+    {
+        const bool on = o.value(QStringLiteral("on")).toBool();
+        QString error;
+        if (!m_sp->remoteVoiceListen(on, &error))
+        {
+            respondError(s, 409, error.toUtf8().constData());
+            return;
+        }
+        note = on ? QStringLiteral("listening on") : QStringLiteral("listening off");
     }
     else if (cmd == QLatin1String("goto"))
     {
