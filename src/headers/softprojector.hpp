@@ -265,6 +265,15 @@ public:
     QString planNewerPath;
     QDateTime planOpenedTime;   // time stamp of the shared file that is open, as it was when read or written
     class QTimer *planTimer = nullptr;
+    // song statistics (softprojector_stats.cpp)
+    void setupSongStats();
+    void songStatsTick();
+    void recordSongSung(const Song &song);
+    void retranslateSongStats();
+    void openSongStats();
+    int statsSongId = 0;
+    int statsSeconds = 0;
+    bool statsWritten = false;
     void setupKeys();
     void retranslateKeys();
     void setOperatorTextSize(int points);

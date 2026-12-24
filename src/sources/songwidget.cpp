@@ -209,9 +209,7 @@ void SongWidget::sendToProjector(Song song, int row)
 {
     // Display the specified song text in the right-most column of softProjector:
     emit sendSong(song, row);
-
-    // Add a count to a song
-    counter.addSongCount(song);
+    // songs are counted by the statistics when they really stay on the screen (softprojector_stats.cpp)
 }
 
 /**

@@ -107,7 +107,8 @@ SOURCES += sources/main.cpp \
     sources/biblesmartsearch.cpp \
     sources/voicematch.cpp \
     sources/voicelistener.cpp \
-    sources/softprojector_voice.cpp
+    sources/softprojector_voice.cpp \
+    sources/softprojector_stats.cpp
 HEADERS += headers/biblesmartsearch.hpp \
     headers/voicelistener.hpp \
     headers/voicematch.hpp \

@@ -1774,10 +1774,8 @@ void SoftProjector::retranslateUis()
 
 void SoftProjector::on_actionSong_Counter_triggered()
 {
-    SongCounter *songCounter;
-    songCounter = new SongCounter(this, cur_locale);
-    songCounter->exec();
-    delete songCounter;
+    // the old counter counted every click; the statistics count songs that were really sung
+    openSongStats();
 }
 
 void SoftProjector::updateWindowText()
@@ -2054,7 +2052,6 @@ void SoftProjector::on_listWidgetSchedule_doubleClicked(const QModelIndex &index
         ui->projectTab->setCurrentIndex(1);
         songWidget->sendToPreviewFromSchedule(s.song);
         setSongList(s.song,0);
-        songWidget->counter.addSongCount(s.song);
     }
     else if(s.stype == "slideshow")
     {
