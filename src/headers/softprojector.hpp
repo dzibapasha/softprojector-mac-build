@@ -265,6 +265,14 @@ public:
     QString planNewerPath;
     QDateTime planOpenedTime;   // time stamp of the shared file that is open, as it was when read or written
     class QTimer *planTimer = nullptr;
+    // the window opens as it was left (softprojector_layout.cpp)
+    void setupLayoutMemory();
+    void restoreLayout();
+    void saveLayout();
+    QString layoutKey(const QObject *o) const;
+    QList<class QSplitter*> layoutSplitters() const;
+    class QTimer *layoutSaveTimer = nullptr;
+    bool layoutReady = false;
     // song statistics (softprojector_stats.cpp)
     void setupSongStats();
     void songStatsTick();

@@ -1048,6 +1048,7 @@ void SoftProjector::setupRemote()
     setupPlans();
     setupVoice();
     setupSongStats();
+    setupLayoutMemory();
     retranslateRemote();
 }
 
