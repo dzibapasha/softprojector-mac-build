@@ -11,6 +11,7 @@
 #include "../headers/voicematch.hpp"
 #include "ui_softprojector.h"
 
+#include <QCheckBox>
 #include <QComboBox>
 #include <QCoreApplication>
 #include <QDebug>
@@ -83,6 +84,19 @@ void SoftProjector::setupVoice()
     row->addStretch();
     row->addWidget(voiceShowBtn);
     v->addLayout(row);
+    // only find, or find and put on the screen at once
+    QHBoxLayout *autoRow = new QHBoxLayout;
+    voiceAutoBibleBox = new QCheckBox(box);
+    voiceAutoSongBox = new QCheckBox(box);
+    voiceAutoBibleBox->setChecked(voiceSettings().value(QStringLiteral("autoBible"), false).toBool());
+    voiceAutoSongBox->setChecked(voiceSettings().value(QStringLiteral("autoSongs"), false).toBool());
+    connect(voiceAutoBibleBox, &QCheckBox::toggled, this, [](bool on) { voiceSettings().setValue(QStringLiteral("autoBible"), on); });
+    connect(voiceAutoSongBox, &QCheckBox::toggled, this, [](bool on) { voiceSettings().setValue(QStringLiteral("autoSongs"), on); });
+    autoRow->addWidget(voiceAutoBibleBox);
+    autoRow->addSpacing(16);
+    autoRow->addWidget(voiceAutoSongBox);
+    autoRow->addStretch();
+    v->addLayout(autoRow);
     voiceHeardLabel = new QLabel(box);
     voiceHeardLabel->setStyleSheet(QStringLiteral("color: gray;"));
     voiceHeardLabel->setWordWrap(false);
@@ -161,6 +175,9 @@ void SoftProjector::setupVoice()
     auto printHints = [this]() {
         for (int i = voiceHintList->count() - 1; i >= 0; --i)
             std::fprintf(stderr, "VOICE HINT: %s\n", voiceHintList->item(i)->text().toUtf8().constData());
+        const QJsonObject live = remoteState().value(QStringLiteral("live")).toObject();
+        std::fprintf(stderr, "VOICE LIVE: %s | %s\n", live.value(QStringLiteral("type")).toString().toUtf8().constData(),
+                     live.value(QStringLiteral("title")).toString().toUtf8().constData());
         std::fflush(stderr);
         QTimer::singleShot(0, qApp, &QCoreApplication::quit);
     };
@@ -232,6 +249,15 @@ void SoftProjector::retranslateVoice()
     voiceLangBox->addItem(QStringLiteral("Українська"), QStringLiteral("uk"));
     voiceLangBox->setCurrentIndex(qMax(0, voiceLangBox->findData(cur)));
     voiceShowBtn->setText(remoteText(lang, "Show on screen", "На экран", "На екран"));
+    voiceAutoBibleBox->setText(remoteText(lang, "Bible: find and show on the screen", "Библия: найти и сразу на экран",
+                                          "Біблія: знайти й одразу на екран"));
+    voiceAutoSongBox->setText(remoteText(lang, "Songs: find and show on the screen", "Песни: найти и сразу на экран",
+                                         "Пісні: знайти й одразу на екран"));
+    const QString autoTip = remoteText(lang, "Off: the hint only appears in the list. On: a new hint goes on the screen by itself.",
+                                       "Выключено: подсказка только появляется в списке. Включено: новая подсказка сама выводится на экран.",
+                                       "Вимкнено: підказка лише з'являється у списку. Увімкнено: нова підказка сама виводиться на екран.");
+    voiceAutoBibleBox->setToolTip(autoTip);
+    voiceAutoSongBox->setToolTip(autoTip);
     voiceHintList->setToolTip(remoteText(lang, "One click opens the verse in the Bible tab; double click (or Enter) puts it on the screen.",
                                          "Одно нажатие открывает стих во вкладке «Библия»; двойное нажатие (или Enter) — на экран.",
                                          "Одне натискання відкриває вірш у вкладці «Біблія»; подвійне (або Enter) — на екран."));
@@ -373,6 +399,7 @@ void SoftProjector::voiceHeard(const QString &text)
     if (shown.size() > 160)
         shown = QStringLiteral("…") + shown.right(160);
     voiceHeardLabel->setText(shown);
+    voiceLastHeard = text;
 
     for (const SpokenRef &r : findSpokenRefs(text))
         voiceAddBibleHint(r.bookId, r.chapter, r.verse, r.to, false);
@@ -462,6 +489,16 @@ void SoftProjector::voiceAddBibleHint(int bookId, int chapter, int verse, int to
     while (voiceHintList->count() > 8)
         delete voiceHintList->takeItem(voiceHintList->count() - 1);
     voiceHintList->setCurrentRow(0);
+
+    // "find and show": while a passage is read, the verse being read now; when one is named, the named verses.
+    // A whole chapter ("Иоанна 3") is only offered: which verse is not known.
+    if (voiceAutoBibleBox && voiceAutoBibleBox->isChecked() && verse > 0)
+    {
+        const int from = read ? to : verse;
+        if (remoteShowBible(bookName, chapter, from, to))
+            statusBar()->showMessage(remoteText(lang, "Shown by itself from the sound: %1", "Показано само по звуку: %1",
+                                                "Показано само за звуком: %1").arg(ref), 8000);
+    }
 }
 
 void SoftProjector::voiceAddSongHint(int songId, const QString &label)
@@ -484,6 +521,56 @@ void SoftProjector::voiceAddSongHint(int songId, const QString &label)
     while (voiceHintList->count() > 8)
         delete voiceHintList->takeItem(voiceHintList->count() - 1);
     voiceHintList->setCurrentRow(0);
+
+    // "find and show": a song that is not on the screen yet goes there, at the verse being sung
+    // (verse 1 when only its number was announced). A song already on the screen is left alone.
+    if (voiceAutoSongBox && voiceAutoSongBox->isChecked() && !(pType == SONG && current_song.songID == songId))
+    {
+        if (remoteShowSongById(songId, songVerseForHeard(songId, voiceLastHeard)))
+            statusBar()->showMessage(remoteText(remoteLang(), "Shown by itself from the sound: %1", "Показано само по звуку: %1",
+                                                "Показано само за звуком: %1").arg(label), 8000);
+    }
+}
+
+// Which verse of the song has the most of the words just heard (0 when none clearly does).
+static QStringList voiceWords(const QString &t)
+{
+    QString s = t.toLower();
+    s.replace(QChar(0x0451), QChar(0x0435));   // ё -> е
+    QString clean;
+    clean.reserve(s.size());
+    for (const QChar c : std::as_const(s))
+        clean += c.isLetter() ? c : QLatin1Char(' ');
+    QStringList out;
+    for (const QString &w : clean.split(QLatin1Char(' '), Qt::SkipEmptyParts))
+        if (w.size() >= 3)
+            out << w;
+    return out;
+}
+
+int SoftProjector::songVerseForHeard(int songId, const QString &heard)
+{
+    const QStringList said = voiceWords(heard);
+    if (said.size() < 4)
+        return 0;
+    SongDatabase db;
+    Song song = db.getSong(songId);
+    const QStringList verses = song.getSongTextList();
+    int best = 0, bestScore = 0;
+    for (int i = 0; i < verses.size(); ++i)
+    {
+        const QStringList vw = voiceWords(verses.at(i));
+        int score = 0;
+        for (const QString &w : said)
+            if (vw.contains(w))
+                ++score;
+        if (score > bestScore)
+        {
+            bestScore = score;
+            best = i;
+        }
+    }
+    return bestScore >= 4 ? best : 0;
 }
 
 void SoftProjector::voiceShowHint(QListWidgetItem *item)
@@ -509,6 +596,8 @@ QJsonObject SoftProjector::remoteVoiceState()
     QJsonObject o;
     o.insert(QStringLiteral("available"), VoiceListener::available());
     o.insert(QStringLiteral("on"), voiceStartBtn && voiceStartBtn->isChecked());
+    o.insert(QStringLiteral("autoBible"), voiceAutoBibleBox && voiceAutoBibleBox->isChecked());
+    o.insert(QStringLiteral("autoSongs"), voiceAutoSongBox && voiceAutoSongBox->isChecked());
     QStringList keys;
     if (voiceHintList)
         for (int i = 0; i < voiceHintList->count(); ++i)
@@ -574,5 +663,17 @@ bool SoftProjector::remoteVoiceListen(bool on, QString *error)
         voiceStartBtn->setChecked(on);   // the same as the button in the program
     if (on && voiceDock && !voiceDock->isVisible())
         voiceDock->show();
+    return true;
+}
+
+// The two switches from the tablet: -1 leaves a switch as it is.
+bool SoftProjector::remoteVoiceAuto(int bible, int songs)
+{
+    if (!voiceAutoBibleBox || !voiceAutoSongBox)
+        return false;
+    if (bible >= 0)
+        voiceAutoBibleBox->setChecked(bible > 0);
+    if (songs >= 0)
+        voiceAutoSongBox->setChecked(songs > 0);
     return true;
 }

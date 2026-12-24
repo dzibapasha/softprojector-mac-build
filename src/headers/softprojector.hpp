@@ -243,6 +243,12 @@ public:
     class QDockWidget *voiceDock = nullptr;
     class QPushButton *voiceStartBtn = nullptr;
     class QPushButton *voiceShowBtn = nullptr;
+    // "find and show": a new hint goes on the screen by itself (separately for the Bible and songs)
+    class QCheckBox *voiceAutoBibleBox = nullptr;
+    class QCheckBox *voiceAutoSongBox = nullptr;
+    QString voiceLastHeard;
+    int songVerseForHeard(int songId, const QString &heard);
+    bool remoteVoiceAuto(int bible, int songs);
     class QComboBox *voiceDeviceBox = nullptr;
     class QComboBox *voiceLangBox = nullptr;
     class QProgressBar *voiceLevelBar = nullptr;

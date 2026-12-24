@@ -1153,6 +1153,15 @@ void RemoteServer::handleCommand(QTcpSocket *s, const QString &ip, const QJsonOb
     }
     else if (cmd == QLatin1String("voice"))
     {
+        if (o.contains(QStringLiteral("autoBible")) || o.contains(QStringLiteral("autoSongs")))
+        {
+            auto flag = [&](const char *k) { return o.contains(QLatin1String(k)) ? (o.value(QLatin1String(k)).toBool() ? 1 : 0) : -1; };
+            ok = m_sp->remoteVoiceAuto(flag("autoBible"), flag("autoSongs"));
+            note = QStringLiteral("voice auto show bible=%1 songs=%2").arg(flag("autoBible")).arg(flag("autoSongs"));
+            if (!o.contains(QStringLiteral("on")))
+                goto voiceDone;
+        }
+        {
         const bool on = o.value(QStringLiteral("on")).toBool();
         QString error;
         if (!m_sp->remoteVoiceListen(on, &error))
@@ -1161,6 +1170,8 @@ void RemoteServer::handleCommand(QTcpSocket *s, const QString &ip, const QJsonOb
             return;
         }
         note = on ? QStringLiteral("listening on") : QStringLiteral("listening off");
+        }
+    voiceDone:;
     }
     else if (cmd == QLatin1String("goto"))
     {
