@@ -227,3 +227,257 @@ QList<SmartBibleHit> smartBibleSearch(const QString &query, int max, int onlyBoo
         out = out.mid(0, max);
     return out;
 }
+
+// ---------------------------------------------------------------------------
+// Read-aloud search
+// ---------------------------------------------------------------------------
+namespace {
+
+struct ReadIndex
+{
+    QString key;                       // same Bibles as g_index
+    QHash<QString, int> ids;           // word key -> id
+    QVector<int> df;                   // id -> in how many verses
+    QVector<QVector<int>> verseKeys;   // verse -> word keys in order
+    QVector<QVector<int>> postings;    // id -> verses
+    QHash<qint64, QVector<int>> places; // book/chapter/verse -> verses (one per Bible)
+};
+ReadIndex g_read;
+
+// the first five letters of a word: what speech recognition usually gets right
+QString readKey(const QString &w)
+{
+    return w.left(5);
+}
+
+bool readWord(const QString &w)
+{
+    return w.size() >= 3 && !stopWords().contains(w);
+}
+
+void ensureReadIndex()
+{
+    ensureIndex();
+    if (g_read.key == g_indexKey && !g_read.verseKeys.isEmpty())
+        return;
+    g_read = ReadIndex();
+    g_read.key = g_indexKey;
+    g_read.verseKeys.resize(g_index.size());
+    for (int i = 0; i < g_index.size(); ++i)
+    {
+        QVector<int> keys;
+        QSet<int> seen;
+        const QStringList words = g_index.at(i).text.split(QLatin1Char(' '), Qt::SkipEmptyParts);
+        for (const QString &w : words)
+        {
+            if (!readWord(w))
+                continue;
+            const QString k = readKey(w);
+            auto it = g_read.ids.find(k);
+            int id;
+            if (it == g_read.ids.end())
+            {
+                id = g_read.df.size();
+                g_read.ids.insert(k, id);
+                g_read.df.append(0);
+                g_read.postings.append(QVector<int>());
+            }
+            else
+                id = it.value();
+            keys.append(id);
+            if (!seen.contains(id))
+            {
+                seen.insert(id);
+                ++g_read.df[id];
+                g_read.postings[id].append(i);
+            }
+        }
+        g_read.verseKeys[i] = keys;
+        const IndexedVerse &iv = g_index.at(i);
+        g_read.places[qint64(iv.book) * 1000000 + iv.chapter * 1000 + iv.verse].append(i);
+    }
+}
+
+} // namespace
+
+QList<SmartBibleHit> smartBibleReadSearch(const QString &heard, int max)
+{
+    QList<SmartBibleHit> out;
+    ensureReadIndex();
+    if (g_index.isEmpty())
+        return out;
+    const double total = g_index.size();
+
+    // the heard words as keys (unknown words stay as gaps: they simply match nothing)
+    QVector<int> h;
+    const QStringList words = smartBibleNormalize(heard).split(QLatin1Char(' '), Qt::SkipEmptyParts);
+    for (const QString &w : words)
+        if (readWord(w))
+            h.append(g_read.ids.value(readKey(w), -1));
+    if (h.size() < 4)
+        return out;
+    auto weight = [&](int id) { return std::log(1.0 + total / (1.0 + g_read.df.at(id))); };
+
+    // 1. verses that have several of the heard words
+    QHash<int, int> count;
+    QSet<int> distinct;
+    for (int id : std::as_const(h))
+        if (id >= 0)
+            distinct.insert(id);
+    for (int id : std::as_const(distinct))
+    {
+        if (g_read.df.at(id) > total / 8)
+            continue;          // in every eighth verse: says nothing
+        for (int v : g_read.postings.at(id))
+            ++count[v];
+    }
+    QVector<QPair<int, int>> cands;
+    for (auto it = count.cbegin(); it != count.cend(); ++it)
+        if (it.value() >= 3)
+            cands.append(qMakePair(it.value(), it.key()));
+    std::sort(cands.begin(), cands.end(), [](const QPair<int, int> &a, const QPair<int, int> &b) { return a.first > b.first; });
+    if (cands.size() > 300)
+        cands.resize(300);
+
+    // 2. the words in the same order (a weighted longest common run, gaps allowed)
+    QHash<qint64, SmartBibleHit> best;
+    const int n = h.size();
+    for (const auto &c : std::as_const(cands))
+    {
+        const QVector<int> &vk = g_read.verseKeys.at(c.second);
+        const int m = vk.size();
+        if (m == 0)
+            continue;
+        // dp[i][j]: best weight using heard[0..i) and verse[0..j); also remember the matched count and last heard word
+        QVector<double> dp((n + 1) * (m + 1), 0.0);
+        QVector<int> cnt((n + 1) * (m + 1), 0);
+        QVector<int> last((n + 1) * (m + 1), -1);
+        auto at = [m](int i, int j) { return i * (m + 1) + j; };
+        for (int i = 1; i <= n; ++i)
+            for (int j = 1; j <= m; ++j)
+            {
+                int k = at(i - 1, j);
+                if (dp.at(at(i, j - 1)) > dp.at(k))
+                    k = at(i, j - 1);
+                dp[at(i, j)] = dp.at(k);
+                cnt[at(i, j)] = cnt.at(k);
+                last[at(i, j)] = last.at(k);
+                if (h.at(i - 1) >= 0 && h.at(i - 1) == vk.at(j - 1))
+                {
+                    const double d = dp.at(at(i - 1, j - 1)) + weight(vk.at(j - 1));
+                    if (d > dp.at(at(i, j)))
+                    {
+                        dp[at(i, j)] = d;
+                        cnt[at(i, j)] = cnt.at(at(i - 1, j - 1)) + 1;
+                        last[at(i, j)] = i - 1;
+                    }
+                }
+            }
+        const double wsum = dp.at(at(n, m));
+        const int matched = cnt.at(at(n, m));
+        if (matched < 4)
+            continue;
+        // how much of the verse was heard (a verse is often heard only in part, at a window edge)
+        double verseWeight = 0;
+        for (int id : vk)
+            verseWeight += weight(id);
+        const double cover = verseWeight > 0 ? wsum / verseWeight : 0;
+        const IndexedVerse &v = g_index.at(c.second);
+        SmartBibleHit hit;
+        hit.book = v.book;
+        hit.chapter = v.chapter;
+        hit.verse = v.verse;
+        hit.matched = matched;
+        hit.words = m;
+        hit.score = wsum * (0.6 + 0.4 * qMin(1.0, cover));
+        hit.end = last.at(at(n, m));
+        const qint64 key = qint64(v.book) * 1000000 + v.chapter * 1000 + v.verse;
+        auto it = best.find(key);
+        if (it == best.end() || it->score < hit.score)
+            best.insert(key, hit);
+    }
+    out = best.values();
+    std::sort(out.begin(), out.end(), [](const SmartBibleHit &a, const SmartBibleHit &b) { return a.score > b.score; });
+    if (out.size() > max)
+        out = out.mid(0, max);
+    return out;
+}
+
+int smartBibleFollow(const QString &heard, int book, int chapter, int verse, int ahead)
+{
+    ensureReadIndex();
+    if (g_index.isEmpty() || book <= 0)
+        return 0;
+    const double total = g_index.size();
+    QVector<int> h;
+    const QStringList words = smartBibleNormalize(heard).split(QLatin1Char(' '), Qt::SkipEmptyParts);
+    for (const QString &w : words)
+        if (readWord(w))
+            h.append(g_read.ids.value(readKey(w), -1));
+    // only the newest words: where the reader is now
+    if (h.size() > 14)
+        h = h.mid(h.size() - 14);
+    if (h.size() < 3)
+        return 0;
+    static const double minNew = qEnvironmentVariableIsSet("SP_FOLLOW_W") ? qEnvironmentVariable("SP_FOLLOW_W").toDouble() : 6.0;
+    auto weight = [&](int id) { return std::log(1.0 + total / (1.0 + g_read.df.at(id))); };
+    const QVector<int> first = g_read.places.value(qint64(book) * 1000000 + chapter * 1000 + verse);
+    int result = 0;
+    double resultWeight = 0;
+    // each Bible on its own: the reader reads one translation
+    for (int t = 0; t < first.size(); ++t)
+    {
+        // the current verse and the next ones, one after another
+        QVector<int> seq, owner;
+        for (int k = verse; k <= verse + ahead; ++k)
+        {
+            const QVector<int> list = g_read.places.value(qint64(book) * 1000000 + chapter * 1000 + k);
+            if (t >= list.size())
+                break;
+            for (int id : g_read.verseKeys.at(list.at(t)))
+            {
+                seq.append(id);
+                owner.append(k);
+            }
+        }
+        const int n = h.size(), m = seq.size();
+        if (m == 0)
+            continue;
+        // f[j]: the most that the heard words can match within the first j words of those verses (in order)
+        QVector<double> prev(m + 1, 0.0), cur(m + 1, 0.0);
+        for (int i = 1; i <= n; ++i)
+        {
+            cur[0] = 0;
+            for (int j = 1; j <= m; ++j)
+            {
+                double v = qMax(prev.at(j), cur.at(j - 1));
+                if (h.at(i - 1) >= 0 && h.at(i - 1) == seq.at(j - 1))
+                    v = qMax(v, prev.at(j - 1) + weight(seq.at(j - 1)));
+                cur[j] = v;
+            }
+            std::swap(prev, cur);
+        }
+        const QVector<double> &f = prev;
+        const double all = f.at(m);
+        if (all <= 0)
+            continue;
+        // the reader is at the earliest place that already explains everything heard
+        int j = 1;
+        while (j < m && f.at(j) < all - 1e-9)
+            ++j;
+        const int k = owner.at(j - 1);
+        if (k <= verse)
+            continue;
+        // how much was matched inside that verse: enough to be sure it has begun
+        int startK = 0;
+        while (startK < m && owner.at(startK) < k)
+            ++startK;
+        const double inNew = all - f.at(startK);
+        if (inNew >= minNew && inNew > resultWeight)
+        {
+            result = k;
+            resultWeight = inNew;
+        }
+    }
+    return result;
+}

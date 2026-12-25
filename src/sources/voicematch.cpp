@@ -325,7 +325,61 @@ QList<SpokenRef> findSpokenRefs(const QString &text)
     return refs;
 }
 
+// The verse being read now, by words in the same order (tolerates misheard words and verse ends).
+static SpokenRef findReadVerseInOrder(const QString &text, double *score, const SpokenRef &near)
+{
+    SpokenRef out;
+    static const double T = qEnvironmentVariableIsSet("SP_READ_T") ? qEnvironmentVariable("SP_READ_T").toDouble() : 18.0;
+    const QList<SmartBibleHit> hits = smartBibleReadSearch(text, 12);
+    if (hits.isEmpty())
+        return out;
+    auto adjacent = [](const SmartBibleHit &a, const SmartBibleHit &b) {
+        return a.book == b.book && a.chapter == b.chapter && qAbs(a.verse - b.verse) <= 2;
+    };
+    SmartBibleHit top = hits.first();
+    // after a verse named or read, the next verses of that chapter are expected
+    if (near.bookId)
+        for (const SmartBibleHit &c : hits)
+            if (c.book == near.bookId && c.chapter == near.chapter && c.verse >= near.verse - 1 && c.verse <= near.to + 3
+                && c.score >= 0.6 * T && c.score >= 0.5 * top.score)
+            {
+                top = c;
+                break;
+            }
+    if (top.score < T && !(near.bookId && top.book == near.bookId && top.chapter == near.chapter && top.score >= 0.6 * T))
+        return out;
+    // the same words somewhere else (parallel passages, repeated lists): not sure which one
+    const bool nearTop = near.bookId && top.book == near.bookId && top.chapter == near.chapter;
+    if (!nearTop)
+        for (const SmartBibleHit &c : hits)
+            if (!adjacent(c, top) && c.score >= 0.85 * top.score)
+                return out;
+    // several verses in what was heard: the one read last
+    SmartBibleHit now = top;
+    for (const SmartBibleHit &c : hits)
+        if (c.book == top.book && c.chapter == top.chapter && qAbs(c.verse - top.verse) <= 4
+            && c.score >= 0.55 * T && c.end > now.end)
+            now = c;
+    out.bookId = now.book;
+    out.chapter = now.chapter;
+    out.verse = now.verse;
+    out.to = now.verse;
+    if (score)
+        *score = now.score;
+    return out;
+}
+
+static SpokenRef findReadVerseByPieces(const QString &text, double *score, const SpokenRef &near);
+
 SpokenRef findReadVerse(const QString &text, double *score, const SpokenRef &near)
+{
+    if (qEnvironmentVariableIsSet("SP_READ_OLD"))
+        return findReadVerseByPieces(text, score, near);
+    // (the older search by pieces is kept for comparison: it is slower and misses more misheard words)
+    return findReadVerseInOrder(text, score, near);
+}
+
+static SpokenRef findReadVerseByPieces(const QString &text, double *score, const SpokenRef &near)
 {
     SpokenRef best;
     double bestScore = 0;

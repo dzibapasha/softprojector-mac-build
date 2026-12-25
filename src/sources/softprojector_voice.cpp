@@ -9,6 +9,8 @@
 #include "../headers/remoteserver.hpp"
 #include "../headers/voicelistener.hpp"
 #include "../headers/voicematch.hpp"
+#include "../headers/biblesmartsearch.hpp"
+#include <QDateTime>
 #include "ui_softprojector.h"
 
 #include <QCheckBox>
@@ -43,7 +45,7 @@
 #endif
 
 enum { HintBible = 1, HintSong = 2 };
-enum { RoleKind = Qt::UserRole, RoleBook, RoleChapter, RoleVerse, RoleTo, RoleSong, RoleKey, RoleRead };
+enum { RoleKind = Qt::UserRole, RoleBook, RoleChapter, RoleVerse, RoleTo, RoleSong, RoleKey, RoleRead, RoleTime };
 
 static QSettings voiceSettings()
 {
@@ -417,7 +419,24 @@ void SoftProjector::voiceHeard(const QString &text)
             near.to = qMax(near.verse, top->data(RoleTo).toInt());
         }
     }
-    const SpokenRef read = findReadVerse(text, &score, near);
+    // Following a reading: the place is known, so only the start of the next verse is awaited;
+    // as soon as its first words are heard, the hint (and the screen, if switched on) moves on.
+    bool followed = false;
+    if (near.bookId && near.verse > 0)
+    {
+        const QListWidgetItem *top = voiceHintList->item(0);
+        const qint64 age = QDateTime::currentMSecsSinceEpoch() - top->data(RoleTime).toLongLong();
+        if (age < 90000)
+        {
+            const int next = smartBibleFollow(text, near.bookId, near.chapter, near.to, 3);
+            if (next > 0)
+            {
+                voiceAddBibleHint(near.bookId, near.chapter, next, next, true);
+                followed = true;
+            }
+        }
+    }
+    const SpokenRef read = followed ? SpokenRef() : findReadVerse(text, &score, near);
     if (read.bookId)
         voiceAddBibleHint(read.bookId, read.chapter, read.verse, read.to, true);
     if (remoteServer)
@@ -443,7 +462,10 @@ void SoftProjector::voiceAddBibleHint(int bookId, int chapter, int verse, int to
         && verse >= top->data(RoleVerse).toInt() && verse <= top->data(RoleTo).toInt() + 1)
     {
         if (verse <= top->data(RoleTo).toInt())
+        {
+            top->setData(RoleTime, QDateTime::currentMSecsSinceEpoch()); // still being read
             return; // the same verse again
+        }
         to = verse;
         verse = top->data(RoleVerse).toInt();
         delete voiceHintList->takeItem(0);
@@ -454,6 +476,7 @@ void SoftProjector::voiceAddBibleHint(int bookId, int chapter, int verse, int to
     {
         if (voiceHintList->item(i)->data(RoleKey).toString() == key)
         {
+            voiceHintList->item(i)->setData(RoleTime, QDateTime::currentMSecsSinceEpoch());
             if (i == 0)
                 return;
             voiceHintList->insertItem(0, voiceHintList->takeItem(i)); // heard again: to the top
@@ -485,6 +508,7 @@ void SoftProjector::voiceAddBibleHint(int bookId, int chapter, int verse, int to
     it->setData(RoleTo, to);
     it->setData(RoleKey, key);
     it->setData(RoleRead, read);
+    it->setData(RoleTime, QDateTime::currentMSecsSinceEpoch());
     voiceHintList->insertItem(0, it);
     while (voiceHintList->count() > 8)
         delete voiceHintList->takeItem(voiceHintList->count() - 1);

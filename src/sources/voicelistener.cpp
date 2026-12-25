@@ -21,7 +21,7 @@
 static const int kRate = 16000;
 static const int kKeepSeconds = 12;      // sound kept for recognition
 static const int kWindowSeconds = 10;    // sound recognized at a time
-static const double kStepSeconds = 2.5;  // a new recognition after this much new sound
+static const double kStepSeconds = 1.5;  // a new recognition after this much new sound (sooner if the last one is still running: it waits)
 
 // ---------------------------------------------------------------------------
 // VoiceEngine (own thread)
