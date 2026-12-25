@@ -217,14 +217,53 @@ bool VoiceListener::start(const QByteArray &deviceId, QString *error)
             *error = QStringLiteral("no input");
         return false;
     }
-    QAudioFormat fmt = dev.preferredFormat();
-    m_source = new QAudioSource(dev, fmt, this);
-    m_source->setBufferSize(fmt.bytesForDuration(200000));
-    m_io = m_source->start();
-    if (!m_io)
+    // Sound cards like Behringer UMC204HD prefer 192 kHz / 4 channels, which may not open.
+    // Try the preferred format first, then the usual ones, until one opens.
+    const QAudioFormat pref = dev.preferredFormat();
+    QList<QAudioFormat> tries;
+    auto add = [&](int rate, int ch, QAudioFormat::SampleFormat sf, bool force) {
+        QAudioFormat f;
+        f.setSampleRate(rate);
+        f.setChannelCount(ch);
+        f.setSampleFormat(sf);
+        if (rate <= 0 || ch <= 0 || sf == QAudioFormat::Unknown)
+            return;
+        if (!force && !dev.isFormatSupported(f))
+            return;
+        for (const QAudioFormat &t : std::as_const(tries))
+            if (t == f)
+                return;
+        tries << f;
+    };
+    add(pref.sampleRate(), pref.channelCount(), pref.sampleFormat(), true);
+    for (int rate : { 48000, 44100, 96000, pref.sampleRate(), 16000 })
+        for (int ch : { 1, 2, pref.channelCount() })
+            for (QAudioFormat::SampleFormat sf : { QAudioFormat::Float, QAudioFormat::Int16, QAudioFormat::Int32 })
+                add(rate, ch, sf, false);
+    add(48000, 2, QAudioFormat::Float, true);
+    add(44100, 2, QAudioFormat::Int16, true);
+    add(48000, 1, QAudioFormat::Int16, true);
+
+    QAudioFormat fmt;
+    for (const QAudioFormat &f : std::as_const(tries))
     {
+        m_source = new QAudioSource(dev, f, this);
+        m_source->setBufferSize(f.bytesForDuration(200000));
+        m_io = m_source->start();
+        if (m_io && m_source->error() == QAudio::NoError)
+        {
+            fmt = f;
+            break;
+        }
+        qWarning().noquote() << "VOICE cannot open" << dev.description() << f.sampleRate() << "Hz" << f.channelCount()
+                             << "ch format" << int(f.sampleFormat()) << "error" << int(m_source->error());
+        m_source->stop();
         delete m_source;
         m_source = nullptr;
+        m_io = nullptr;
+    }
+    if (!m_io)
+    {
         if (error)
             *error = QStringLiteral("cannot open");
         return false;

@@ -27,6 +27,9 @@ ProjectorDisplayScreen::ProjectorDisplayScreen(QWidget *parent) :
 {
     ui->setupUi(this);
     dispView = new QQuickView;
+    // the page always fills the window and the window is cleared black before each picture
+    dispView->setResizeMode(QQuickView::SizeRootObjectToView);
+    dispView->setColor(Qt::black);
     imProvider = new SpImageProvider;
     dispView->engine()->addImageProvider(QLatin1String("improvider"),imProvider);
     QWidget *w = QWidget::createWindowContainer(dispView,this);

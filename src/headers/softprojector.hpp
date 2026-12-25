@@ -202,6 +202,8 @@ private:
     QAction *remoteQrAction = nullptr;
     QAction *remoteDevicesAction = nullptr;
     QAction *updateAction = nullptr;
+    class QPushButton *updateNotice = nullptr;   // "update available" in the status bar
+    int updateOffered = 0;                        // the build already offered in a window this session
     class SpUpdater *updater = nullptr;
     void setupUpdater();
     void retranslateUpdater();
@@ -274,6 +276,10 @@ public:
     class QTimer *planTimer = nullptr;
     // the window opens as it was left (softprojector_layout.cpp)
     void setupLayoutMemory();
+    void setupDrawingMenu();
+    void retranslateDrawingMenu();
+    class QMenu *drawingMenu = nullptr;
+    QList<class QAction*> drawingActions;
     void restoreLayout();
     void saveLayout();
     QString layoutKey(const QObject *o) const;

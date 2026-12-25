@@ -261,6 +261,7 @@ Rectangle {
     {
         id:seqFade1to2
         running: false
+        onFinished: dispArea.hideFadedText()
         NumberAnimation { target: textImage1; property: "opacity"; to: 0.0; duration: tranTime/2;}
         NumberAnimation { target: textImage2; property: "opacity"; to: 1.0; duration: tranTime/2;}
     }
@@ -269,6 +270,7 @@ Rectangle {
     {
         id:seqFade2to1
         running: false
+        onFinished: dispArea.hideFadedText()
         NumberAnimation { target: textImage2; property: "opacity"; to: 0.0; duration: tranTime/2;}
         NumberAnimation { target: textImage1; property: "opacity"; to: 1.0; duration: tranTime/2;}
     }
@@ -277,6 +279,7 @@ Rectangle {
     {
         id:parFade1to2
         running: false
+        onFinished: dispArea.hideFadedText()
         NumberAnimation { target: textImage1; property: "opacity"; to: 0.0; duration: tranTime;}
         NumberAnimation { target: textImage2; property: "opacity"; to: 1.0; duration: tranTime;}
     }
@@ -285,6 +288,7 @@ Rectangle {
     {
         id:parFade2to1
         running: false
+        onFinished: dispArea.hideFadedText()
         NumberAnimation { target: textImage1; property: "opacity"; to: 1.0; duration: tranTime;}
         NumberAnimation { target: textImage2; property: "opacity"; to: 0.0; duration: tranTime;}
     }
@@ -405,8 +409,16 @@ Rectangle {
                 anims[i].complete()
     }
 
+    // A faded-out text picture is also hidden, so that no old verse can stay under the new one.
+    function hideFadedText()
+    {
+        if (textImage1.opacity <= 0.01) textImage1.visible = false
+        if (textImage2.opacity <= 0.01) textImage2.visible = false
+    }
+
     function transitionText1to2(tranType)
     {
+        textImage2.visible = true
         if(tranType === 1)
         {
             textImage2.opacity = 0.0
@@ -475,6 +487,7 @@ Rectangle {
         {
             textImage1.opacity = 0.0
             textImage2.opacity = 1.0
+            hideFadedText()
             textImage1.x = parent.x
             textImage1.y = parent.y
             textImage2.x = parent.x
@@ -484,6 +497,7 @@ Rectangle {
 
     function transitionText2to1(tranType)
     {
+        textImage1.visible = true
         if(tranType === 1)
         {
             textImage1.opacity = 0.0
@@ -552,6 +566,7 @@ Rectangle {
         {
             textImage1.opacity = 1.0
             textImage2.opacity = 0.0
+            hideFadedText()
             textImage1.x = parent.x
             textImage1.y = parent.y
             textImage2.x = parent.x

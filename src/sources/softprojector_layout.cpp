@@ -8,9 +8,13 @@
 // an update or switching the computer off the layout comes back.
 
 #include "../headers/softprojector.hpp"
+#include "../headers/remoteserver.hpp"
 #include "ui_softprojector.h"
 
+#include <QActionGroup>
 #include <QCoreApplication>
+#include <QMenu>
+#include <QMessageBox>
 #include <QEvent>
 #include <QSettings>
 #include <QSplitter>
@@ -131,4 +135,54 @@ void SoftProjector::saveLayout()
     st.setValue(QStringLiteral("tab"), ui->projectTab->currentIndex());
     st.endGroup();
     st.sync();
+}
+
+// ---------------------------------------------------------------------------
+// Display Screen > Drawing mode (read at start in main.cpp)
+// ---------------------------------------------------------------------------
+
+void SoftProjector::setupDrawingMenu()
+{
+    drawingMenu = new QMenu(this);
+    ui->menuDisplay_Screen->addSeparator();
+    ui->menuDisplay_Screen->addMenu(drawingMenu);
+    QActionGroup *group = new QActionGroup(this);
+    const QString cur = QSettings(QStringLiteral("SoftProjector"), QStringLiteral("Display"))
+                            .value(QStringLiteral("drawing"), QStringLiteral("opengl")).toString();
+    for (const char *mode : { "opengl", "metal", "software" })
+    {
+        QAction *a = drawingMenu->addAction(QString());
+        a->setCheckable(true);
+        a->setData(QString::fromLatin1(mode));
+        a->setChecked(cur == QLatin1String(mode));
+        group->addAction(a);
+        drawingActions << a;
+        connect(a, &QAction::triggered, this, [this, a]() {
+            QSettings(QStringLiteral("SoftProjector"), QStringLiteral("Display")).setValue(QStringLiteral("drawing"), a->data());
+            const QString lang = remoteLang();
+            QMessageBox::information(this, drawingMenu->title(),
+                remoteText(lang, "The new drawing mode is used after the program is restarted.",
+                           "Новый режим отрисовки начнёт работать после перезапуска программы.",
+                           "Новий режим малювання запрацює після перезапуску програми."));
+        });
+    }
+    retranslateDrawingMenu();
+}
+
+void SoftProjector::retranslateDrawingMenu()
+{
+    if (!drawingMenu)
+        return;
+    const QString lang = remoteLang();
+    drawingMenu->setTitle(remoteText(lang, "Drawing mode", "Режим отрисовки экрана", "Режим малювання екрана"));
+    for (QAction *a : std::as_const(drawingActions))
+    {
+        const QString m = a->data().toString();
+        if (m == QLatin1String("opengl"))
+            a->setText(remoteText(lang, "Compatible (OpenGL), recommended", "Совместимый (OpenGL), рекомендуется", "Сумісний (OpenGL), рекомендовано"));
+        else if (m == QLatin1String("metal"))
+            a->setText(remoteText(lang, "Metal (Qt 6 default)", "Metal (как было в сборках до 37)", "Metal (як було у збірках до 37)"));
+        else
+            a->setText(remoteText(lang, "Simple (no graphics card)", "Простой (без видеокарты)", "Простий (без відеокарти)"));
+    }
 }

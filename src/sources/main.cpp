@@ -21,6 +21,9 @@
 #include <QMessageBox>
 #include <QtSql>
 #include <QStyleFactory>
+#include <QQuickWindow>
+#include <QSGRendererInterface>
+#include <QSettings>
 #include "../headers/softprojector.hpp"
 
 // Definitions for database versions 'dbVer' numbers
@@ -110,6 +113,30 @@ bool connect(QString database_file)
 int main(int argc, char *argv[])
 {
     QApplication a(argc, argv);
+
+    // How the projector screen is drawn. On macOS Qt 6 draws with Metal; in a projector window
+    // built into a widget this left old text under new text (several verses on top of each
+    // other). The original program (Qt 5) drew with OpenGL, which does not do that, so OpenGL
+    // is the default. Menu "Display Screen > Drawing mode" switches; SOFTPROJECTOR_RHI too.
+    {
+        QString mode = QString::fromLocal8Bit(qgetenv("SOFTPROJECTOR_RHI")).toLower();
+        // test runs choose their own way of drawing (offscreen, software)
+        const bool testRun = qEnvironmentVariableIsSet("QT_QUICK_BACKEND")
+                             || QGuiApplication::platformName() == QLatin1String("offscreen");
+        if (mode.isEmpty())
+            mode = QSettings(QStringLiteral("SoftProjector"), QStringLiteral("Display")).value(QStringLiteral("drawing"), QStringLiteral("opengl")).toString();
+#ifdef Q_OS_MACOS
+        if (testRun)
+            ;
+        else if (mode == QLatin1String("opengl"))
+            QQuickWindow::setGraphicsApi(QSGRendererInterface::OpenGL);
+        else if (mode == QLatin1String("software"))
+            QQuickWindow::setGraphicsApi(QSGRendererInterface::Software);
+#else
+        if (!testRun && mode == QLatin1String("software"))
+            QQuickWindow::setGraphicsApi(QSGRendererInterface::Software);
+#endif
+    }
     a.setApplicationName("SoftProjector");
 
     QPixmap pixmap(":icons/icons/splash.png");

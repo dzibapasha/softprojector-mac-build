@@ -379,7 +379,10 @@ void SoftProjector::voiceToggle(bool on)
     if (!voice->start(voiceDeviceBox->currentData().toByteArray(), &err))
     {
         voiceStartBtn->setChecked(false);
-        voiceHeardLabel->setText(remoteText(lang, "This sound input cannot be opened.", "Этот звуковой вход не открывается.", "Цей звуковий вхід не відкривається."));
+        voiceHeardLabel->setText(remoteText(lang, "This sound input cannot be opened. Check System Settings > Privacy & Security > Microphone: SoftProjector must be on.",
+                                            "Этот звуковой вход не открывается. Проверьте: Системные настройки → Конфиденциальность и безопасность → Микрофон — SoftProjector должен быть включён.",
+                                            "Цей звуковий вхід не відкривається. Перевірте: Системні параметри → Конфіденційність і безпека → Мікрофон — SoftProjector має бути увімкнений."));
+        voiceHeardLabel->setWordWrap(true);
         return;
     }
     retranslateVoice();
