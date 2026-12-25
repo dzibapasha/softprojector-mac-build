@@ -126,6 +126,7 @@ public:
     int remoteSaveSong(int id, const QString &title, const class QJsonArray &blocks, QString *bookName, QString *error);
     int remoteStoreNewSong(const QString &title, const QString &songText, QString *bookName);
     bool remoteDeleteSlideShow(int id, QString *name);
+    bool remoteDeleteAnnouncement(int id, QString *title);
     // hints from the broadcast sound, for the tablet
     QJsonObject remoteVoice();
     QJsonObject remoteVoiceState();

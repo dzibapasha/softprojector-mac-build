@@ -41,6 +41,7 @@ public slots:
     void editAnnouncement();
     void copyAnnouncement();
     void deleteAnnouncement();
+    bool deleteAnnouncementById(int id, QString *title); // from the web remote
     bool isAnnounceValid();
     Announcement getAnnouncement();
     void setAnnouncementFromHistory(Announcement &announce);

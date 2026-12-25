@@ -861,6 +861,16 @@ int SoftProjector::remoteStoreNewSong(const QString &songTitle, const QString &s
 }
 
 
+bool SoftProjector::remoteDeleteAnnouncement(int id, QString *title)
+{
+    if (!announceWidget->deleteAnnouncementById(id, title))
+        return false;
+    statusBar()->showMessage(remoteText(remoteLang(), "Announcement deleted from the tablet: %1",
+                                        "С планшета удалено объявление: %1",
+                                        "З планшета видалено оголошення: %1").arg(title ? *title : QString()), 15000);
+    return true;
+}
+
 bool SoftProjector::remoteDeleteSlideShow(int id, QString *name)
 {
     if (!pictureWidget->deleteSlideShowById(id, name))

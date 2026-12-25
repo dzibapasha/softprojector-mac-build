@@ -164,6 +164,31 @@ void AnnounceWidget::deleteAnnouncement()
     }
 }
 
+bool AnnounceWidget::deleteAnnouncementById(int id, QString *title)
+{
+    {
+        QSqlQuery q;
+        q.prepare(QStringLiteral("SELECT COUNT(*) FROM Announcements WHERE id = ?"));
+        q.addBindValue(id);
+        if (id <= 0 || !q.exec() || !q.next() || q.value(0).toInt() == 0)
+            return false;
+    }
+    Announcement a(id);
+    a.readData();
+    if (title)
+        *title = a.title.trimmed();
+    a.deleteAnnouce();
+    if (previewAnnounce.idNum == id)
+    {
+        previewAnnounce = Announcement();
+        ui->listWidgetAnnouncement->clear();
+        ui->labelAnnounceTitle->clear();
+    }
+    setAnnounceList();
+    loadAnnouncements();
+    return true;
+}
+
 void AnnounceWidget::addNewAnnouncement(Announcement announce)
 {
     announceModel->addAnnouncement(announce);

@@ -1151,6 +1151,13 @@ void RemoteServer::handleCommand(QTcpSocket *s, const QString &ip, const QJsonOb
         ok = m_sp->remoteDeleteSlideShow(id, &name);
         note = QStringLiteral("deleted slide show \"%1\"").arg(name);
     }
+    else if (cmd == QLatin1String("announce_delete"))
+    {
+        const int id = o.value(QStringLiteral("id")).toInt(-1);
+        QString title;
+        ok = m_sp->remoteDeleteAnnouncement(id, &title);
+        note = QStringLiteral("deleted announcement \"%1\"").arg(title);
+    }
     else if (cmd == QLatin1String("voice"))
     {
         if (o.contains(QStringLiteral("autoBible")) || o.contains(QStringLiteral("autoSongs")))
