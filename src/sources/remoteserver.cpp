@@ -16,6 +16,7 @@
 ***************************************************************************/
 
 #include "../headers/remoteserver.hpp"
+#include "../headers/knownsongs.hpp"
 #include "../headers/voicematch.hpp"
 #include "../headers/songbookorder.hpp"
 #include "../headers/song.hpp"
@@ -982,6 +983,13 @@ void RemoteServer::handleRequest(QTcpSocket *s, const Request &req)
         return;
     }
 
+    // The church's list of known songs, by sections.
+    if (isGet && req.path == QLatin1String("/api/known"))
+    {
+        respondJson(s, 200, m_sp->remoteKnownSongs());
+        return;
+    }
+
     // Hints from the broadcast sound, shown on the tablet too.
     if (isGet && req.path == QLatin1String("/api/voice"))
     {
@@ -1414,6 +1422,11 @@ QJsonObject RemoteServer::searchSongs(const QString &query, int bookId, bool sta
         r.insert(QStringLiteral("number"), e.number);
         r.insert(QStringLiteral("book"), e.book);
         r.insert(QStringLiteral("title"), e.title);
+        if (const KnownGroup *g = KnownSongs::instance().find(QString::number(e.bookId), e.number))
+        {
+            r.insert(QStringLiteral("known"), true);
+            r.insert(QStringLiteral("key"), g->key);
+        }
         results.append(r);
     }
 

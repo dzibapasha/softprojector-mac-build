@@ -1,3 +1,5 @@
+#include "../headers/knownsongs.hpp"
+#include <QPainter>
 /***************************************************************************
 //
 //    softProjector - an open source media projection software
@@ -505,10 +507,47 @@ int SongsModel::columnCount(const QModelIndex &parent) const
     return 5;
 }
 
+// a small gold star for the songs of the church's list
+static QPixmap knownStar()
+{
+    static QPixmap p;
+    if (p.isNull())
+    {
+        p = QPixmap(16, 16);
+        p.fill(Qt::transparent);
+        QPainter pt(&p);
+        pt.setRenderHint(QPainter::Antialiasing);
+        QFont f = pt.font();
+        f.setPixelSize(14);
+        pt.setFont(f);
+        pt.setPen(QColor(0xE0, 0xA8, 0x00));
+        pt.drawText(QRect(0, 0, 16, 16), Qt::AlignCenter, QString(QChar(0x2605)));
+    }
+    return p;
+}
+
 QVariant SongsModel::data(const QModelIndex &index, int role) const
 {
     if( !index.isValid() )
         return QVariant();
+
+    if (index.column() == 2 && (role == Qt::DecorationRole || role == Qt::ToolTipRole))
+    {
+        const Song &song = song_list.at(index.row());
+        const KnownGroup *g = KnownSongs::instance().find(song.songbook_id, song.number);
+        if (!g)
+            return QVariant();
+        if (role == Qt::DecorationRole)
+            return knownStar();
+        QStringList t;
+        t << QObject::tr("Sung in our church");
+        if (!g->key.isEmpty())
+            t << g->key;
+        if (!g->section.isEmpty())
+            t << g->section;
+        t << KnownSongs::refs(*g);
+        return t.join(QStringLiteral(" · "));
+    }
 
     if( role == Qt::DisplayRole )
     {
@@ -590,9 +629,25 @@ void SongProxyModel::setCategoryFilter(int category)
  * @param sourceParent SongModel reference
  * @return True if a sourceRow has matched a set filter
  */
+void SongProxyModel::setKnownOnly(bool on)
+{
+    known_only = on;
+    invalidateFilter();
+}
+
 bool SongProxyModel::filterAcceptsRow(int sourceRow,
                                       const QModelIndex &sourceParent) const
 {
+    if (known_only)
+    {
+        const SongsModel *m = qobject_cast<const SongsModel*>(sourceModel());
+        if (m && sourceRow < m->song_list.size())
+        {
+            const Song &s = m->song_list.at(sourceRow);
+            if (!KnownSongs::instance().find(s.songbook_id, s.number))
+                return false;
+        }
+    }
     bool retValue = false;
     QRegularExpression rx;
     QString s;

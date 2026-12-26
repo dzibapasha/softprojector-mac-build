@@ -44,6 +44,16 @@ public:
     void remoteAddSong(const Song &song, bool newSongbook);
     // finds the song in the list (clearing filters if needed), selects it and shows it in the preview
     bool openSong(int songId);
+    // the church's list changed: marks, the preview line and the filter are redrawn
+    void refreshKnown();
+    void retranslateKnown();
+    QString knownLang = QStringLiteral("ru");   // the program language (set by the main window)
+private:
+    void setupKnownUi();
+    void updateKnownLabel(const Song &song);
+    class QLabel *knownLabel = nullptr;
+    class QCheckBox *knownOnlyBox = nullptr;
+public:
 
 public slots:
     void retranslateUis();

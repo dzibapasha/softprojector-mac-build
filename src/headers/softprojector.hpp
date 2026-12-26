@@ -275,6 +275,14 @@ public:
     QDateTime planOpenedTime;   // time stamp of the shared file that is open, as it was when read or written
     class QTimer *planTimer = nullptr;
     // the window opens as it was left (softprojector_layout.cpp)
+    // the church's list of known songs (softprojector_known.cpp)
+    void setupKnownSongs();
+    void openKnownSongs();
+    void retranslateKnownSongs();
+    void knownSongsChanged();
+    QJsonObject knownJson(const QString &songbookId, int number) const;
+    QJsonObject remoteKnownSongs();
+    class QAction *knownSongsAction = nullptr;
     void setupLayoutMemory();
     void setupDrawingMenu();
     void retranslateDrawingMenu();

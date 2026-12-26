@@ -58,6 +58,7 @@ SongWidget::SongWidget(QWidget *parent) :
     // set highligher
     highlight = new HighlighterDelegate(ui->listPreview);
     ui->listWidgetDummy->setVisible(false);
+    setupKnownUi();
 }
 
 SongWidget::~SongWidget()
@@ -196,6 +197,7 @@ void SongWidget::sendToPreview(Song song)
         ui->label_notes->setVisible(true);
     }
     preview_song = song;
+    updateKnownLabel(song);
 }
 
 void SongWidget::sendToPreviewFromSchedule(Song &song)

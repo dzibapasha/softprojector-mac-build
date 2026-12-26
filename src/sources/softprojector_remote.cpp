@@ -12,6 +12,7 @@
 
 #include "../headers/softprojector.hpp"
 #include "../headers/remoteserver.hpp"
+#include "../headers/knownsongs.hpp"
 #include "ui_softprojector.h"
 
 #include <QAction>
@@ -71,6 +72,17 @@ static QJsonObject songToJson(Song song)
         verses.append(v);
     }
     o.insert(QStringLiteral("verses"), verses);
+    // the church's list: sung here, the key, the other songbooks
+    if (const KnownGroup *g = KnownSongs::instance().find(song.songbook_id, song.number))
+    {
+        QJsonObject k;
+        k.insert(QStringLiteral("key"), g->key);
+        k.insert(QStringLiteral("section"), g->section);
+        k.insert(QStringLiteral("refs"), KnownSongs::refs(*g));
+        o.insert(QStringLiteral("known"), k);
+    }
+    else if (!KnownSongs::instance().isEmpty())
+        o.insert(QStringLiteral("known"), false);
     return o;
 }
 
@@ -257,6 +269,7 @@ QJsonObject SoftProjector::remoteState()
                 parts << q.value(0).toString() + QLatin1Char(':') + q.value(1).toString();
         lists.insert(QStringLiteral("ann"), QString::number(qHash(parts.join(QLatin1Char('|'))), 36));
     }
+    lists.insert(QStringLiteral("known"), KnownSongs::instance().revision() * 100000 + int(KnownSongs::instance().groups().size()));
     state.insert(QStringLiteral("lists"), lists);
     state.insert(QStringLiteral("voice"), remoteVoiceState());
 
@@ -1060,6 +1073,7 @@ void SoftProjector::setupRemote()
     setupSongStats();
     setupLayoutMemory();
     setupDrawingMenu();
+    setupKnownSongs();
     retranslateRemote();
 }
 
@@ -1204,6 +1218,7 @@ void SoftProjector::retranslateRemote()
     retranslateVoice();
     retranslateSongStats();
     retranslateDrawingMenu();
+    retranslateKnownSongs();
     retranslateReports();
     remoteLockAction->setText(remoteText(lang, "Lock tablets (view only)",
                                          "Заблокировать планшеты (только просмотр)",
