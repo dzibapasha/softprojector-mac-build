@@ -282,7 +282,7 @@ void SoftProjector::openKnownSongs()
                 }
                 ++found;
                 const auto &s = songs.value(key);
-                if (e.code != QLatin1String("DE") && !titleFits(e.title, s.first, s.second))
+                if (e.code != QLatin1String("DE") && !e.title.isEmpty() && !titleFits(e.title, s.first, s.second))
                     differ << QStringLiteral("%1 %2: «%3» — %4 «%5»").arg(e.code).arg(e.number).arg(e.title,
                                 tx("in the program", "в программе", "у програмі"), s.first).toHtmlEscaped();
             }
@@ -367,10 +367,15 @@ QJsonObject SoftProjector::remoteKnownSongs()
     QJsonObject out;
     const KnownSongs &k = KnownSongs::instance();
     QHash<QString, int> ids;   // "book:number" -> song id
+    QHash<QString, QString> names;   // "book:number" -> title in the program
     QSqlQuery q;
-    if (q.exec(QStringLiteral("SELECT id, songbook_id, number FROM Songs")))
+    if (q.exec(QStringLiteral("SELECT id, songbook_id, number, title FROM Songs")))
         while (q.next())
-            ids.insert(q.value(1).toString() + QLatin1Char(':') + q.value(2).toString(), q.value(0).toInt());
+        {
+            const QString key = q.value(1).toString() + QLatin1Char(':') + q.value(2).toString();
+            ids.insert(key, q.value(0).toInt());
+            names.insert(key, q.value(3).toString());
+        }
     QJsonArray sections;
     QJsonObject cur;
     QJsonArray songs;
@@ -407,7 +412,10 @@ QJsonObject SoftProjector::remoteKnownSongs()
             ver.insert(QStringLiteral("code"), e.code);
             ver.insert(QStringLiteral("number"), e.number);
             ver.insert(QStringLiteral("title"), e.title);
-            ver.insert(QStringLiteral("id"), book.isEmpty() ? 0 : ids.value(book + QLatin1Char(':') + QString::number(e.number), 0));
+            const QString vkey = book + QLatin1Char(':') + QString::number(e.number);
+            ver.insert(QStringLiteral("id"), book.isEmpty() ? 0 : ids.value(vkey, 0));
+            if (!book.isEmpty() && names.contains(vkey))
+                ver.insert(QStringLiteral("name"), names.value(vkey));
             versions.append(ver);
         }
         s.insert(QStringLiteral("versions"), versions);

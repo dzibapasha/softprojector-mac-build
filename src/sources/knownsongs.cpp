@@ -218,8 +218,7 @@ struct Parser
                     target = newGroup();
                     KnownEntry e;
                     e.code = QStringLiteral("ПС");
-                    e.number = number;
-                    e.title = title;
+                    e.number = number;          // the German book is numbered like ПС; the ПС title is unknown here
                     groups[target].entries.append(e);
                 }
                 addGerman(target, number, title);

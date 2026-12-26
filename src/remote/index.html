@@ -257,6 +257,77 @@ button:disabled{opacity:.4}
 
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(190px + env(safe-area-inset-bottom));
   background:#e8eef4;color:#0f1820;padding:10px 18px;border-radius:99px;font-weight:600;z-index:20;max-width:90vw}
+/* ---------- phones (and any short screen, e.g. a phone held sideways): smaller, flatter controls,
+   so the list of songs gets most of the screen. Tablets keep the big buttons. ---------- */
+@media (max-width:600px), (max-height:560px){
+  html,body{font-size:16px}
+  .top{padding:6px 12px;min-height:44px;gap:8px}
+  .top[data-online="on"] .top__net{display:none}
+  .top__sub{font-size:13px}
+  .lang{min-height:32px;min-width:40px}
+  .vstrip{margin:6px 12px 0;width:calc(100% - 24px);min-height:36px;padding:4px 12px;font-size:14px}
+  .tabs{padding:6px 12px 0;gap:6px}
+  .tab{min-height:38px;font-size:15px;border-radius:10px}
+  main{padding:8px 12px 0}
+  .search{min-height:44px;font-size:17px;margin-bottom:8px}
+  .searchrow{margin-bottom:8px}
+  .netbtn{min-height:44px;padding:0 10px;font-size:14px}
+  .bar{gap:6px;margin-bottom:6px}
+  .modes .btn{min-height:36px;font-size:14px;padding:0 6px}
+  .row{margin-bottom:6px}
+  .item{min-height:48px;padding:5px 12px;gap:10px}
+  .num{min-width:38px;font-size:18px}
+  .livecard{min-height:40px!important}
+  .livecard .item__meta{display:none}
+  .livecard .item__title::before{content:'\25B6\FE0E  ';color:var(--live)}
+  .crumb{margin-bottom:6px;gap:10px}
+  .crumb .btn,.backbtn{min-height:38px;padding:0 12px}
+  .crumb__title{font-size:18px}
+  .backbtn{margin-bottom:6px}
+  .hint{padding:10px 4px;font-size:15px}
+  .oursec{margin:10px 4px 4px}
+  .ours{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;padding:6px 8px;margin:4px 0}
+  .ours__title{flex:1 1 60%;min-width:0;font-size:16px}
+  .ours__meta{flex:1 1 100%;order:3;font-size:13px}
+  .ours .chips{margin:0}
+  .chip{min-height:32px;padding:0 9px;font-size:13px}
+  .song__head{padding:0 2px 8px}
+  .song__title{font-size:20px}
+  .song__meta{font-size:14px}
+  .btn{min-height:40px;padding:0 14px}
+  .verse{padding:8px 12px 8px 14px;margin-bottom:8px;border-left-width:5px}
+  .verse__text{font-size:19px}
+  .verse--b .verse__label{font-size:16px}
+  .cell{min-height:46px}
+  .grid--books .cell{min-height:44px;font-size:17px}
+  .tbtn{min-height:40px;font-size:16px}
+  .thumbs{grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
+  .multibar .btn{min-height:46px}
+  /* all four control buttons in one flat row */
+  .dock{padding:6px 10px calc(6px + env(safe-area-inset-bottom));gap:6px;
+    grid-template-columns:minmax(0,1.25fr) minmax(0,1.25fr) minmax(0,1fr) minmax(0,1fr)}
+  .go{min-height:52px;font-size:18px;border-radius:12px;padding:0 4px}
+  .sm{min-height:52px;font-size:14px;line-height:1.15;border-radius:12px;padding:0 4px}
+  .toast{bottom:calc(80px + env(safe-area-inset-bottom))}
+}
+/* a phone held sideways: the control buttons move to a column on the right, the list keeps the full height */
+@media (max-height:560px) and (min-width:601px){
+  /* the tabs share the first row with the top bar */
+  #app{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr) minmax(120px,17%);grid-template-rows:auto auto auto minmax(0,1fr);
+    padding-left:env(safe-area-inset-left)}
+  #app > .top{grid-column:1;grid-row:1}
+  #app > :nth-child(2){grid-column:1 / 3;grid-row:2}
+  #app > :nth-child(3){grid-column:1 / 3;grid-row:3}
+  #app > :nth-child(4){grid-column:2;grid-row:1;background:var(--surface);border-bottom:1px solid var(--line);display:flex;align-items:center}
+  #app > :nth-child(4) .tabs{flex:1;padding:0 10px 0 0;background:transparent}
+  #app > :nth-child(4) .tab{min-height:34px;font-size:14px;padding:0 2px}
+  #app > main{grid-column:1 / 3;grid-row:4}
+  #app > .dock{grid-column:3;grid-row:1 / -1;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(0,1fr) auto auto;
+    border-top:0;border-left:1px solid var(--line);padding:8px calc(8px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) 8px}
+  .go{min-height:0}
+  .sm{min-height:46px}
+  .toast{bottom:calc(16px + env(safe-area-inset-bottom))}
+}
 @media (prefers-reduced-motion:no-preference){
   .verse,.item,.go,.sm,.btn{transition:background-color .12s}
 }
@@ -820,9 +891,9 @@ function renderOurs(box) {
       const chips = (x.versions || []).map(v => h('button', { class: 'btn chip', disabled: !(v.id > 0),
         text: v.code + ' ' + v.number, onclick: (e) => { e.stopPropagation(); if (v.id > 0) openDbSong(v.id); } }));
       box.append(h('div', { class: 'ours', onclick: () => { if (best) openDbSong(best.id); } },
-        h('div', { class: 'ours__title', text: best ? best.title : x.title },
+        h('div', { class: 'ours__title', text: (best && (best.name || best.title)) || x.title },
           x.key ? h('span', { class: 'kbadge', text: x.key }) : null),
-        x.de ? h('div', { class: 'ours__meta', text: 'DE: ' + x.de }) : null,
+        (x.de && x.de !== ((best && (best.name || best.title)) || x.title)) ? h('div', { class: 'ours__meta', text: 'DE: ' + x.de }) : null,
         h('div', { class: 'chips' }, ...chips)));
     }
   }
