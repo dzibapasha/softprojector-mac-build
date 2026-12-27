@@ -33,6 +33,8 @@
 #include "song.hpp"
 #include "announcement.hpp"
 #include "videoinfo.hpp"
+#include <QCamera>
+#include <QMediaCaptureSession>
 //#include "slideshow.hpp"
 
 namespace Ui {
@@ -57,6 +59,7 @@ public slots:
     void renderAnnounceText(AnnounceSlide announce, TextSettings &aSets);
     void renderSlideShow(QPixmap slide,SlideShowSettings &ssSets);
     void renderVideo(VideoInfo videoDetails);
+    void renderCamera(const QByteArray &cameraId);
 
     void playVideo();
     void pauseVideo();
@@ -94,6 +97,7 @@ signals:
     void videoDurationChanged(qint64 duration);
     void videoPlaybackStateChanged(QMediaPlayer::PlaybackState state);
     void videoStopped();
+    void cameraError(const QString &message);
 
 protected:
     void keyReleaseEvent(QKeyEvent *event);
@@ -110,6 +114,12 @@ private:
    // DisplayControlsSettings mySettings;
 
     QPixmap back;
+
+    // live picture from a camera (the broadcast mix from the ATEM, OBS virtual camera, ...)
+    QCamera *camera = nullptr;
+    QMediaCaptureSession *camSession = nullptr;
+    QByteArray cameraId;
+    void stopCamera();
 };
 
 #endif // PROJECTORDISPLAYSCREEN_HPP

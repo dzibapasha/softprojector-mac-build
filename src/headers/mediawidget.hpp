@@ -22,6 +22,8 @@
 
 #include <QtWidgets>
 #include <QMediaPlayer>
+#include <QCamera>
+#include <QMediaCaptureSession>
 #include <QtSql>
 //#include <phonon>
 //#include <phonon/MediaObject>
@@ -51,7 +53,10 @@ public slots:
     void setMediaFromSchedule(VideoInfo &v);
     void goLiveFromSchedule();
     bool isValidMedia();
+    void retranslateSources(const QString &lang);
 protected:
+    void showEvent(QShowEvent *e) override;
+    void hideEvent(QHideEvent *e) override;
     void dragEnterEvent(QDragEnterEvent *e);
     void dragMoveEvent(QDragMoveEvent *e);
     void dropEvent(QDropEvent *e);
@@ -99,6 +104,24 @@ private:
     QUrl currentMediaUrl;
 
     bool isReadyToPlay;
+
+    // live sources: cameras, e.g. the broadcast mix from the ATEM (it is a USB camera for the Mac)
+    void setupSources();
+    void fillCameras();
+    void cameraChosen();
+    void fileChosen();
+    void startCameraPreview();
+    void stopCameraPreview();
+    QString selectedCameraName() const;
+    QByteArray selectedCameraId() const;
+    QString m_lang;
+    QLabel *camLabel = nullptr;
+    QListWidget *camList = nullptr;
+    QPushButton *addFileBtn = nullptr;
+    QPushButton *removeFileBtn = nullptr;
+    QCamera *previewCamera = nullptr;
+    QMediaCaptureSession *previewSession = nullptr;
+    bool camSelected = false;
 };
 
 #endif // MEDIAWIDGET_HPP

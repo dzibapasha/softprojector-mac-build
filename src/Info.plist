@@ -34,6 +34,8 @@
     <true/>
     <key>NSAppleEventsUsageDescription</key>
     <string>SoftProjector asks Microsoft PowerPoint to turn a presentation into slides. / SoftProjector просит Microsoft PowerPoint превратить презентацию в слайды.</string>
+    <key>NSCameraUsageDescription</key>
+    <string>SoftProjector can show the broadcast mix (from the ATEM or OBS) or another camera on the projector. The picture stays on this computer. / SoftProjector может показывать на проекторе микс трансляции (с ATEM или OBS) или другую камеру. Картинка никуда не отправляется.</string>
     <key>NSMicrophoneUsageDescription</key>
     <string>SoftProjector listens to the broadcast sound to suggest Bible verses and songs. The sound stays on this computer. / SoftProjector слушает звук эфира, чтобы подсказывать стихи и песни. Звук никуда не отправляется.</string>
     <key>NSLocalNetworkUsageDescription</key>

@@ -51,7 +51,15 @@ Rectangle {
     {
         id: player
         objectName: "player"
+        videoOutput: vidOut
+        audioOutput: AudioOutput { id: audioOut }
         onSourceChanged: console.debug(player.source)
+        onMediaStatusChanged:
+        {
+            // the film has ended: the program goes back to the normal screen
+            if (player.mediaStatus === MediaPlayer.EndOfMedia)
+                dispArea.playbackStopped()
+        }
         onPositionChanged:
         {
             dispArea.positionChanged(player.position)
@@ -66,11 +74,34 @@ Rectangle {
         }
     }
 
+    // a film or the live picture from a camera (e.g. the broadcast mix from the ATEM) is drawn over everything
+    Rectangle
+    {
+        id: mediaBack
+        anchors.fill: parent
+        color: "black"
+        z: 49
+        visible: vidOut.visible || camOut.visible
+    }
+
     VideoOutput
     {
         id: vidOut
         objectName: "vidOut"
         anchors.fill: parent
+        fillMode: VideoOutput.PreserveAspectFit
+        z: 50
+        visible: false
+    }
+
+    VideoOutput
+    {
+        id: camOut
+        objectName: "camOut"
+        anchors.fill: parent
+        fillMode: VideoOutput.PreserveAspectFit
+        z: 50
+        visible: false
     }
 
     Image
@@ -724,12 +755,19 @@ Rectangle {
 
     function setVideoVolume(level)
     {
-        player.volume = level
+        audioOut.volume = level
     }
 
     function setVideoMuted(toMute)
     {
-        player.muted = toMute
+        audioOut.muted = toMute
+    }
+
+    // 0 = text and pictures, 1 = a film, 2 = a camera
+    function setMediaLayer(kind)
+    {
+        vidOut.visible = (kind === 1)
+        camOut.visible = (kind === 2)
     }
 
     function setVideoPosition(position)

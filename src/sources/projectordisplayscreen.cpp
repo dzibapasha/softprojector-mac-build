@@ -19,6 +19,8 @@
 
 #include "../headers/projectordisplayscreen.hpp"
 #include "ui_projectordisplayscreen.h"
+#include <QMediaDevices>
+#include <QCameraDevice>
 
 
 ProjectorDisplayScreen::ProjectorDisplayScreen(QWidget *parent) :
@@ -183,6 +185,10 @@ void ProjectorDisplayScreen::updateScreen()
     {
         QMetaObject::invokeMethod(root,"stopVideo");
     }
+    if(backType != B_CAMERA)
+        stopCamera();
+    QMetaObject::invokeMethod(root,"setMediaLayer",
+                              Q_ARG(QVariant, backType == B_VIDEO ? 1 : backType == B_CAMERA ? 2 : 0));
 
     if(text1to2 && back1to2)
     {
@@ -422,11 +428,54 @@ void ProjectorDisplayScreen::renderVideo(VideoInfo videoDetails)
 
     setVideoSource(item,videoDetails.filePath);
 
-    item->setProperty("volume",1.0);
     item->setProperty("loops",1); // MediaPlayer.Once
     item2->setProperty("fillMode",Qt::KeepAspectRatio);
 
     updateScreen();
+}
+
+void ProjectorDisplayScreen::renderCamera(const QByteArray &id)
+{
+    QCameraDevice device;
+    const QList<QCameraDevice> inputs = QMediaDevices::videoInputs();
+    for (const QCameraDevice &d : inputs)
+        if (d.id() == id)
+            device = d;
+    if (device.isNull())
+    {
+        emit cameraError(tr("The camera is not connected."));
+        return;
+    }
+
+    backType = B_CAMERA;
+    setTextPixmap(imGen.generateEmptyImage());
+    setBackPixmap(imGen.generateColorImage(m_color),0);
+
+    if (!camSession)
+    {
+        camSession = new QMediaCaptureSession(this);
+        camSession->setVideoOutput(dispView->rootObject()->findChild<QObject*>("camOut"));
+    }
+    if (!camera || cameraId != id)
+    {
+        stopCamera();
+        delete camera;
+        camera = new QCamera(device, this);
+        connect(camera, &QCamera::errorOccurred, this, [this](QCamera::Error e, const QString &text) {
+            if (e != QCamera::NoError)
+                emit cameraError(text);
+        });
+        camSession->setCamera(camera);
+        cameraId = id;
+    }
+    camera->start();
+    updateScreen();
+}
+
+void ProjectorDisplayScreen::stopCamera()
+{
+    if (camera && camera->isActive())
+        camera->stop();
 }
 
 void ProjectorDisplayScreen::playVideo()
@@ -462,7 +511,7 @@ void ProjectorDisplayScreen::setVideoVolume(int level)
 void ProjectorDisplayScreen::setVideoMuted(bool muted)
 {
     QObject *root = dispView->rootObject();
-    QMetaObject::invokeMethod(root,"setVideoVolume",Q_ARG(QVariant,(!muted)));
+    QMetaObject::invokeMethod(root,"setVideoMuted",Q_ARG(QVariant,muted));
 }
 
 void ProjectorDisplayScreen::setVideoPosition(qint64 position)

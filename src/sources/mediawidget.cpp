@@ -99,6 +99,7 @@ MediaWidget::MediaWidget(QWidget *parent) :
     audioExt = "*.mp3 *.acc *.ogg *.oga *.wma *.wav *.asf *.mka";
     videoExt = "*.wmv *.avi *.mkv *.flv *.mp4 *.mpg *.mpeg *.mov *.ogv *.ts";
     loadMediaLibrary();
+    setupSources();
 }
 
 MediaWidget::~MediaWidget()
@@ -129,7 +130,9 @@ void MediaWidget::loadMediaLibrary()
     sq.exec("SELECT * FROM Media");
     while(sq.next())
     {
-        mediaFilePaths.append(sq.value(0).toString());
+        // the list keeps plain paths; a plain path must become a file address, or the player finds nothing
+        const QString path = sq.value(0).toString();
+        mediaFilePaths.append(path.contains(QLatin1String("://")) ? QUrl(path) : QUrl::fromLocalFile(path));
         mediaFileNames.append(sq.value(1).toString());
         ui->listWidgetMediaFiles->clear();
         ui->listWidgetMediaFiles->addItems(mediaFileNames);
@@ -306,7 +309,10 @@ void MediaWidget::insertFiles(QStringList &files)
         QFileInfo f(file);
         mediaFileNames.append(f.fileName());
         mediaFilePaths.append(QUrl::fromLocalFile(file));
-        sq.exec(QString("INSERT INTO Media (long_Path, short_path) VALUES('%1', '%2')").arg(file).arg(f.fileName()));
+        sq.prepare(QStringLiteral("INSERT INTO Media (long_Path, short_path) VALUES(?, ?)"));
+        sq.addBindValue(file);
+        sq.addBindValue(f.fileName());
+        sq.exec();
         ui->listWidgetMediaFiles->addItem(f.fileName());
     }
 }
@@ -314,6 +320,8 @@ void MediaWidget::insertFiles(QStringList &files)
 void MediaWidget::hasVideoChanged(bool bHasVideo)
 {
     qDebug()<<"hasVideoChanged"<<bHasVideo;
+    if (camSelected)
+        return;   // the camera picture is in the preview now, the file player does not decide
     if(!bHasVideo && videoWidget->isFullScreen())
         videoWidget->setFullScreen(false);
     ui->labelInfo->setVisible(!bHasVideo);
@@ -324,6 +332,17 @@ void MediaWidget::hasVideoChanged(bool bHasVideo)
 
 void MediaWidget::prepareForProjection()
 {
+    if (camSelected)
+    {
+        VideoInfo c;
+        c.cameraId = selectedCameraId();
+        c.fileName = selectedCameraName();
+        if (c.cameraId.isEmpty())
+            return;
+        QSettings().setValue(QStringLiteral("Media/camera"), QString::fromLatin1(c.cameraId.toHex()));
+        emit toProjector(c);
+        return;
+    }
     player->pause();
     VideoInfo v;
 //    v.fileName = mediaFileNames.at(ui->listWidgetMediaFiles->currentRow());
@@ -357,7 +376,9 @@ void MediaWidget::removeFromLibrary()
     if(cm>=0)
     {
         QSqlQuery sq;
-        sq.exec("DELETE FROM Media WHERE short_path = '" +mediaFileNames.at(cm)+ "'");
+        sq.prepare(QStringLiteral("DELETE FROM Media WHERE short_path = ?"));
+        sq.addBindValue(mediaFileNames.at(cm));
+        sq.exec();
         mediaFilePaths.removeAt(cm);
         mediaFileNames.removeAt(cm);
 

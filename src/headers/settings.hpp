@@ -68,7 +68,8 @@ enum BackgroundType
     B_PICTURE,
     B_VIDEO,
     B_VIDEO_PLAYBACK,
-    B_COMMON
+    B_COMMON,
+    B_CAMERA
 };
 
 enum ScreenPosition

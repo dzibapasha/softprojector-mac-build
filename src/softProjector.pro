@@ -73,6 +73,7 @@ SOURCES += sources/main.cpp \
     sources/picturewidget.cpp \
     sources/slideshow.cpp \
     sources/mediawidget.cpp \
+    sources/mediawidget_camera.cpp \
     sources/videoplayerwidget.cpp \
     sources/videoinfo.cpp \
     sources/spfunctions.cpp \

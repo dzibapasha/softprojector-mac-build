@@ -1261,6 +1261,7 @@ void SoftProjector::retranslateRemote()
     retranslateSongStats();
     retranslateDrawingMenu();
     retranslateKnownSongs();
+    mediaPlayer->retranslateSources(remoteLang());
     retranslateReports();
     remoteLockAction->setText(remoteText(lang, "Lock tablets (view only)",
                                          "Заблокировать планшеты (только просмотр)",

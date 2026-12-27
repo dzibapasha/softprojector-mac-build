@@ -180,6 +180,9 @@ SoftProjector::SoftProjector(QWidget *parent)
     connect(pds1,SIGNAL(videoPlaybackStateChanged(QMediaPlayer::PlaybackState)),
             mediaControls,SLOT(updatePlayerState(QMediaPlayer::PlaybackState)));
     connect(pds1,SIGNAL(videoStopped()),this,SLOT(videoStopped()));
+    connect(pds1, &ProjectorDisplayScreen::cameraError, this, [this](const QString &text) {
+        statusBar()->showMessage(QStringLiteral("📡 ") + text, 20000);
+    });
     connect(mediaControls,SIGNAL(play()),this,SLOT(playVideo()));
     connect(mediaControls,SIGNAL(pause()),this,SLOT(pauseVideo()));
     connect(mediaControls,SIGNAL(stop()),this,SLOT(stopVideo()));
@@ -669,15 +672,12 @@ void SoftProjector::setVideo(VideoInfo &video)
     showing = true;
     ui->widgetMultiVerse->setVisible(false);
     ui->rbMultiVerse->setChecked(false);
-    if(!mediaControls->isVisible())
-    {
-        mediaControls->setVisible(true);
-    }
+    mediaControls->setVisible(!currentVideo.isCamera());   // a live camera has nothing to pause or wind
     new_list = true;
     ui->listShow->clear();
     ui->labelSongNotes->setVisible(false);
     ui->labelIcon->setPixmap(QPixmap(":/icons/icons/video.png").scaled(16,16,Qt::IgnoreAspectRatio,Qt::SmoothTransformation));
-    ui->labelShow->setText(currentVideo.fileName);
+    ui->labelShow->setText(currentVideo.isCamera() ? QStringLiteral("📡 ") + currentVideo.fileName : currentVideo.fileName);
     new_list = false;
     updateScreen();
 }
@@ -1060,6 +1060,17 @@ void SoftProjector::showPicture(int currentRow)
 
 void SoftProjector::showVideo()
 {
+    if (currentVideo.isCamera())
+    {
+        pds1->renderCamera(currentVideo.cameraId);
+        if(hasDisplayScreen2)
+            pds2->renderCamera(currentVideo.cameraId);
+        if(hasDisplayScreen3)
+            pds3->renderCamera(currentVideo.cameraId);
+        if(hasDisplayScreen4)
+            pds4->renderCamera(currentVideo.cameraId);
+        return;
+    }
     pds1->renderVideo(currentVideo);
     pds1->setVideoVolume(100);
     if(hasDisplayScreen2)

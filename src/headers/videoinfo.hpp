@@ -22,6 +22,7 @@
 
 #include <QString>
 #include <QUrl>
+#include <QByteArray>
 
 class VideoInfo
 {
@@ -31,6 +32,8 @@ public:
     QUrl filePath;
     QString fileName;
     int aspectRatio;
+    QByteArray cameraId;   // not empty: a live camera instead of a file
+    bool isCamera() const { return !cameraId.isEmpty(); }
 };
 
 #endif // VIDEOINFO_HPP
