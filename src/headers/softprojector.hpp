@@ -100,6 +100,8 @@ public:
     QJsonObject remoteSongJsonById(int songId);
     QJsonObject remoteSongJsonFromPlan(int index);
     bool remoteShowSongById(int songId, int verse);
+    // a song opened on a tablet is opened in the Songs tab too, so the operator sees it in advance
+    bool remoteSelectSong(int songId, int verse, const QString &who);
     bool remoteShowPlanSong(int index, int verse);
     bool remoteScheduleAddSong(int songId);
     bool remoteScheduleGo(int index);
@@ -199,6 +201,7 @@ private:
     QMenu *remoteMenu = nullptr;
     QAction *remoteSettingsAction = nullptr;
     QAction *remoteLockAction = nullptr;
+    QAction *remoteFollowAction = nullptr;
     QAction *remoteQrAction = nullptr;
     QAction *remoteDevicesAction = nullptr;
     QAction *updateAction = nullptr;

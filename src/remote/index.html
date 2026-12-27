@@ -1022,7 +1022,7 @@ function renderSong() {
   box.append(head);
   s.verses.forEach((v, i) => {
     box.append(h('button', { class: 'verse', 'data-i': i,
-      onclick: () => tap('s' + s.id + ':' + i, () => { pick.songs = { id: s.id, i }; markLiveVerse(); renderDock(); }, () => showVerse(i)) },
+      onclick: () => tap('s' + s.id + ':' + i, () => { pick.songs = { id: s.id, i }; markLiveVerse(); renderDock(); tellOperator(s.id, i); }, () => showVerse(i)) },
       v.label ? h('div', { class: 'verse__label', text: v.label }) : null,
       h('div', { class: 'verse__text', text: v.text })));
   });
@@ -1050,9 +1050,15 @@ function markLiveVerse() {
   }
 }
 
+// the operator sees in the program which song (and verse) the song leader has chosen; nothing goes on the screen
+function tellOperator(id, verse) {
+  api('/api/cmd', { method: 'POST', body: { cmd: 'song_select', id, verse: verse == null ? -1 : verse } }).catch(() => {});
+}
+
 async function openDbSong(id) {
   try {
     const r = await api('/api/song?id=' + id);
+    tellOperator(r.id);
     viewSong = { id: r.id, number: r.number, book: r.book, title: r.title, notes: r.notes, verses: r.verses, blocks: r.blocks, known: r.known };
     if (pick.songs && pick.songs.id !== r.id) pick.songs = null;
     renderSong();

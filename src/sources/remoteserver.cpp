@@ -1070,7 +1070,11 @@ void RemoteServer::handleRequest(QTcpSocket *s, const Request &req)
             respondError(s, 423, "The remote is locked by the operator");
             return;
         }
-        noteDevice(ip, req, true);
+        {
+            const QString devId = noteDevice(ip, req, true);
+            const DeviceRow d = m_devices.value(devId);
+            m_cmdDevice = d.name.isEmpty() ? d.kind : d.name;
+        }
         handleCommand(s, ip, doc.object());
         return;
     }
@@ -1115,6 +1119,13 @@ void RemoteServer::handleCommand(QTcpSocket *s, const QString &ip, const QJsonOb
             ok = m_sp->remoteShowSongById(id, verse);
             note = QStringLiteral("song id %1, verse %2").arg(id).arg(verse + 1);
         }
+    }
+    else if (cmd == QLatin1String("song_select"))
+    {
+        const int id = o.value(QStringLiteral("id")).toInt(-1);
+        const int verse = o.value(QStringLiteral("verse")).toInt(-1);
+        ok = m_sp->remoteSelectSong(id, verse, m_cmdDevice);
+        note = QStringLiteral("opened song id %1").arg(id);
     }
     else if (cmd == QLatin1String("bible") || cmd == QLatin1String("bible_plan_add"))
     {
@@ -1218,7 +1229,8 @@ void RemoteServer::handleCommand(QTcpSocket *s, const QString &ip, const QJsonOb
         return;
     }
 
-    emit remoteAction(QStringLiteral("%1: %2").arg(ip, note));
+    if (cmd != QLatin1String("song_select"))   // that one writes its own, clearer line
+        emit remoteAction(QStringLiteral("%1: %2").arg(ip, note));
 
     QJsonObject res;
     res.insert(QStringLiteral("ok"), true);

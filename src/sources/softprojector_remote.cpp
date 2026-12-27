@@ -30,6 +30,7 @@
 #include <QMenuBar>
 #include <QSqlQuery>
 #include <QStatusBar>
+#include <QSettings>
 #include <QRegularExpression>
 
 // ---------------------------------------------------------------------------
@@ -378,6 +379,36 @@ bool SoftProjector::remoteShowSongById(int songId, int verse)
 
     song.songbook_name = songbookNameById(song.songbook_id);
     return remoteShowSong(song, verse);
+}
+
+bool SoftProjector::remoteSelectSong(int songId, int verse, const QString &who)
+{
+    if (!remoteFollowAction || !remoteFollowAction->isChecked())
+        return true;   // switched off by the operator: nothing to do, not an error
+    if (songId <= 0)
+        return false;
+    const bool sameSong = songWidget->previewSongId() == songId;
+    if (!sameSong)
+    {
+        ui->projectTab->setCurrentWidget(songWidget);
+        if (!songWidget->openSong(songId))
+            return false;
+    }
+    if (verse >= 0)
+        songWidget->selectPreviewVerse(verse);
+    if (!sameSong)
+    {
+        SongDatabase db;
+        const Song song = db.getSong(songId);
+        const QString lang = remoteLang();
+        QString what = song.title;
+        if (song.number > 0)
+            what = QStringLiteral("%1 %2 · %3").arg(songbookNameById(song.songbook_id)).arg(song.number).arg(song.title);
+        const QString from = (who.isEmpty() || who == QLatin1String("?")) ? remoteText(lang, "Tablet", "Планшет", "Планшет") : who;
+        statusBar()->showMessage(QStringLiteral("📱 ") + remoteText(lang, "%1 opened: %2", "%1 открыл(а): %2", "%1 відкрив(ла): %2")
+                                     .arg(from, what), 60000);
+    }
+    return true;
 }
 
 bool SoftProjector::remoteShowPlanSong(int index, int verse)
@@ -1045,6 +1076,14 @@ void SoftProjector::setupRemote()
         updateRemoteStatus();
     });
 
+    remoteFollowAction = remoteMenu->addAction(QString());
+    remoteFollowAction->setMenuRole(QAction::NoRole);
+    remoteFollowAction->setCheckable(true);
+    remoteFollowAction->setChecked(QSettings().value(QStringLiteral("Remote/followSelect"), true).toBool());
+    connect(remoteFollowAction, &QAction::toggled, this, [](bool on) {
+        QSettings().setValue(QStringLiteral("Remote/followSelect"), on);
+    });
+
     remoteQrAction = remoteMenu->addAction(QString());
     remoteQrAction->setMenuRole(QAction::NoRole);
     connect(remoteQrAction, &QAction::triggered, this, &SoftProjector::remoteShowQrCode);
@@ -1205,6 +1244,9 @@ void SoftProjector::retranslateRemote()
     remoteSettingsAction->setText(remoteText(lang, "Web remote settings...",
                                              "Настройки веб-пульта...",
                                              "Налаштування веб-пульта..."));
+    remoteFollowAction->setText(remoteText(lang, "Open here the song chosen on a tablet",
+                                           "Песню, выбранную на планшете, сразу открывать здесь",
+                                           "Пісню, вибрану на планшеті, одразу відкривати тут"));
     remoteQrAction->setText(remoteText(lang, "QR code for connecting a tablet...",
                                        "QR-код для подключения планшета...",
                                        "QR-код для підключення планшета..."));

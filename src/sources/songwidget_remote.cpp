@@ -41,6 +41,11 @@ bool SongWidget::openSong(int songId)
         if (ui->songbook_menu->currentIndex() != 0)
             ui->songbook_menu->setCurrentIndex(0);
         proxyIndex = proxy_model->mapFromSource(songs_model->index(sourceRow, 0));
+        if (!proxyIndex.isValid() && knownOnlyBox && knownOnlyBox->isChecked())
+        {
+            knownOnlyBox->setChecked(false);   // "only our church's songs" hid it
+            proxyIndex = proxy_model->mapFromSource(songs_model->index(sourceRow, 0));
+        }
     }
     if (proxyIndex.isValid())
     {
@@ -51,4 +56,12 @@ bool SongWidget::openSong(int songId)
     isSongFromSchelude = false;
     updateButtonStates();
     return true;
+}
+
+void SongWidget::selectPreviewVerse(int row)
+{
+    if (row < 0 || row >= ui->listPreview->count())
+        return;
+    ui->listPreview->setCurrentRow(row);
+    ui->listPreview->scrollToItem(ui->listPreview->item(row));
 }

@@ -164,6 +164,7 @@ private:
     bool m_locked = false;
     int m_port = 8765;
     QString m_pin;
+    QString m_cmdDevice;   // name (or kind) of the device whose command is being handled
     QString m_lastError;
 
     QHash<QTcpSocket *, QByteArray> m_buffers;

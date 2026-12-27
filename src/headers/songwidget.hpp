@@ -44,6 +44,8 @@ public:
     void remoteAddSong(const Song &song, bool newSongbook);
     // finds the song in the list (clearing filters if needed), selects it and shows it in the preview
     bool openSong(int songId);
+    void selectPreviewVerse(int row);
+    int previewSongId() const { return preview_song.songID; }
     // the church's list changed: marks, the preview line and the filter are redrawn
     void refreshKnown();
     void retranslateKnown();
