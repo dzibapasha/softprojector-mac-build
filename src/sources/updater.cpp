@@ -1,5 +1,6 @@
 // One-click update (see updater.hpp).
 
+#include <QScopeGuard>
 #include "../headers/updater.hpp"
 #include "../headers/buildinfo.h"
 #include "../headers/remoteserver.hpp"
@@ -50,9 +51,11 @@ QString SpUpdater::t(const char *en, const char *ru, const char *ua) const
 // The check reads the list of builds, so that someone who skipped a few sees what all of them changed.
 void SpUpdater::check(bool interactive)
 {
-    if (m_busy)
-        return;
+    if (m_busy || m_interactive)
+        return;   // a check is running or the update window is open already
     m_busy = true;
+    if (interactive)
+        m_interactive = true;
 
     QNetworkRequest req(QUrl(QStringLiteral("https://api.github.com/repos/%1/releases?per_page=30").arg(QLatin1String(SP_UPDATE_REPO))));
     req.setRawHeader("User-Agent", "SoftProjector-Updater");
@@ -63,6 +66,10 @@ void SpUpdater::check(bool interactive)
     connect(reply, &QNetworkReply::finished, this, [this, reply, interactive]() {
         reply->deleteLater();
         m_busy = false;
+        const auto windowClosed = qScopeGuard([this, interactive]() {
+            if (interactive)
+                m_interactive = false;
+        });
 
         bool ok = false;
         QList<QPair<int, QString>> notes; // newer builds and their notes

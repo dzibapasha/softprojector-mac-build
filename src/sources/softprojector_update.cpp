@@ -42,7 +42,11 @@ void SoftProjector::setupUpdater()
         retranslateUpdater();
         const bool newer = latest > SpUpdater::currentBuild() && latest > SpUpdater::skippedBuild();
         const bool screenIdle = !showing || ui->listShow->count() == 0;
-        if (newer && screenIdle && updateOffered != latest && !qEnvironmentVariableIsSet("SOFTPROJECTOR_UPDATE_TEST"))
+        if (updater->windowRunning())
+            updateOffered = latest;   // shown to the user just now: do not open it again by itself
+        // updater->windowRunning(): the user opened the window himself (button or menu), so no second one
+        if (newer && screenIdle && updateOffered != latest && !updater->windowRunning()
+            && !qEnvironmentVariableIsSet("SOFTPROJECTOR_UPDATE_TEST"))
         {
             updateOffered = latest;
             QTimer::singleShot(0, this, [this]() { updater->setLang(remoteLang()); updater->check(true); });

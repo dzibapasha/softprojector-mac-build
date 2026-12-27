@@ -27,6 +27,8 @@ public:
     // interactive = the user chose the menu item: messages are shown and the install is offered.
     // Otherwise only updateAvailable() is emitted (a check in the background).
     void check(bool interactive);
+    // true from a check the user asked for until its window is closed: no second window meanwhile
+    bool windowRunning() const { return m_interactive; }
 
 signals:
     void updateAvailable(int build);
@@ -42,6 +44,7 @@ private:
     int m_latest = 0;
     QUrl m_asset;
     bool m_busy = false;
+    bool m_interactive = false;
 };
 
 #endif // UPDATER_HPP
