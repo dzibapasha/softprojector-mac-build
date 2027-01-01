@@ -359,13 +359,27 @@ SongSync::SongSync(QObject *parent) : QObject(parent)
 {
 }
 
+// The build server starts the program for its tests on the same Mac as the real program. Such a test
+// run must never touch the shared folder, or its test songbook ends up on every church computer.
+static bool isTestRun()
+{
+    return qEnvironmentVariableIsSet("SOFTPROJECTOR_TEST_ISOLATED")
+        || qEnvironmentVariableIsSet("SOFTPROJECTOR_REMOTE_TEST_PIN")
+        || qEnvironmentVariableIsSet("SOFTPROJECTOR_VOICE_TEST_WAV")
+        || qEnvironmentVariableIsSet("SOFTPROJECTOR_UPDATE_TEST");
+}
+
 QString SongSync::folder()
 {
+    if (isTestRun())
+        return QString();
     return QSettings(QStringLiteral("SoftProjector"), QStringLiteral("Sync")).value(QStringLiteral("folder")).toString();
 }
 
 void SongSync::setFolder(const QString &dir)
 {
+    if (isTestRun())
+        return;
     QSettings(QStringLiteral("SoftProjector"), QStringLiteral("Sync")).setValue(QStringLiteral("folder"), dir);
 }
 

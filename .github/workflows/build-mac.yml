@@ -140,7 +140,7 @@ jobs:
           rm -rf /tmp/smoke && mkdir -p /tmp/smoke
           cp -R src/mac_build/bin/SoftProjector.app /tmp/smoke/SoftProjector.app
           APP=/tmp/smoke/SoftProjector.app
-          export SOFTPROJECTOR_REMOTE_TEST_PIN=123456 QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software
+          export SOFTPROJECTOR_TEST_ISOLATED=1 SOFTPROJECTOR_REMOTE_TEST_PIN=123456 QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software
           # 1st start creates the database; the program keeps it locked while running,
           # so it is stopped before the test song is added.
           "$APP/Contents/MacOS/SoftProjector" > smoke-app-first.log 2>&1 &
@@ -178,7 +178,7 @@ jobs:
           ls -la /tmp/ggml-small.bin
           rm -rf /tmp/biblejson && git clone -q --depth 1 https://github.com/thiagobodruk/bible /tmp/biblejson
           python3 tools/make_test_bible.py "$APP/Contents/MacOS/spData.sqlite" /tmp/biblejson/json/ru_synod.json
-          export QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software SOFTPROJECTOR_REMOTE_TEST_PIN=123456
+          export SOFTPROJECTOR_TEST_ISOLATED=1 QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software SOFTPROJECTOR_REMOTE_TEST_PIN=123456
           SOFTPROJECTOR_VOICE_TEST_WAV=/tmp/v.wav SOFTPROJECTOR_VOICE_MODEL=/tmp/ggml-small.bin \
             "$APP/Contents/MacOS/SoftProjector" > voice-test.log 2>&1 &
           PID=$!
@@ -203,7 +203,7 @@ jobs:
         continue-on-error: true
         timeout-minutes: 3
         run: |
-          export QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software SOFTPROJECTOR_UPDATE_TEST=1
+          export SOFTPROJECTOR_TEST_ISOLATED=1 QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software SOFTPROJECTOR_UPDATE_TEST=1
           "/tmp/smoke/SoftProjector.app/Contents/MacOS/SoftProjector" 2>&1 | grep "UPDATE CHECK" | tee update-check.log
 
       - name: Upload smoke test report

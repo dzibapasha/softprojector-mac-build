@@ -25,8 +25,35 @@
 #include <QStatusBar>
 #include <QTimer>
 
+// Earlier test runs of the build server put a songbook "Test" (one song, "Тестовая песня" No. 7) into the
+// shared folder, and from there onto the church computers. Such songbooks are removed; removing them
+// here also moves their files out of the shared folder at the next sync.
+static int removeBuildTestSongbooks()
+{
+    QSqlQuery q;
+    QStringList ids;
+    if (q.exec(QStringLiteral("SELECT b.id FROM Songbooks b WHERE b.name = 'Test' "
+                              "AND (SELECT COUNT(*) FROM Songs s WHERE s.songbook_id = b.id) = 1 "
+                              "AND EXISTS (SELECT 1 FROM Songs s WHERE s.songbook_id = b.id AND s.number = 7 AND s.title = 'Тестовая песня')")))
+        while (q.next())
+            ids << q.value(0).toString();
+    for (const QString &id : std::as_const(ids))
+    {
+        QSqlQuery d;
+        d.prepare(QStringLiteral("DELETE FROM Songs WHERE songbook_id = ?"));
+        d.addBindValue(id);
+        d.exec();
+        d.prepare(QStringLiteral("DELETE FROM Songbooks WHERE id = ?"));
+        d.addBindValue(id);
+        d.exec();
+    }
+    return ids.size();
+}
+
 void SoftProjector::setupSync()
 {
+    if (!qEnvironmentVariableIsSet("SOFTPROJECTOR_REMOTE_TEST_PIN") && removeBuildTestSongbooks() > 0)
+        songWidget->updateSongbooks();
     syncMenu = new QMenu(this);
     menuBar()->insertMenu(ui->menuHelp->menuAction(), syncMenu);
 
