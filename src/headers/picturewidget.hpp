@@ -41,7 +41,9 @@ public:
     int lastImportedSlides = 0; // number of slides made by the last importPresentation()
     int lastImportedShowId = 0; // the slide show made by the last importPresentation() / importImages()
     QWidget *slideShowList();
-    QString slideShowsSignature() const; // changes when a slide show is added, renamed or deleted    // the list of slide shows (for its right-click menu)
+    QString slideShowsSignature() const;
+    // pictures put into the Pictures tab on the computer and not saved as a slide show (for the web remote)
+    QList<SlideShowItem> unsavedSlides(QString *name) const; // changes when a slide show is added, renamed or deleted    // the list of slide shows (for its right-click menu)
     
 signals:
     void sendSlideShow(QList<SlideShowItem> &slideShow, int row,QString name);

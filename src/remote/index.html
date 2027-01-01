@@ -1300,7 +1300,7 @@ async function reloadSlides() {
     renderSlidesList();
   } else if (sview && slides) {
     const x = slides.find(v => v.id === sview.id);
-    if (x && x.count !== sview.count) { thumbCache.clear(); openSlides(x); }
+    if (x && (x.count !== sview.count || (x.v || '') !== sview.v)) { thumbCache.clear(); openSlides(x); }
   }
 }
 async function loadSlides() {
@@ -1323,12 +1323,12 @@ function renderSlidesList() {
         h('span', { class: 'item__body' },
           h('div', { class: 'item__title', text: x.name }),
           h('div', { class: 'item__meta', text: T('slideCount', { n: x.count }) }))),
-      h('button', { class: 'add del', text: T('slDel'), onclick: () => deleteSlides(x) })));
+      x.unsaved ? null : h('button', { class: 'add del', text: T('slDel'), onclick: () => deleteSlides(x) })));
   }
 }
 
 function openSlides(x) {
-  sview = { id: x.id, name: x.name, count: x.count };
+  sview = { id: x.id, name: x.name, count: x.count, v: x.v || '', unsaved: !!x.unsaved };
   renderSlides();
   renderSlidesList();
   setOpen('slides', true);
@@ -1336,9 +1336,9 @@ function openSlides(x) {
 }
 
 async function thumbUrl(id, n) {
-  const key = id + ':' + n;
+  const key = id + ':' + n + ':' + (id === 0 && sview ? sview.v : '');   // id 0 = unsaved pictures, they change
   if (thumbCache.has(key)) return thumbCache.get(key);
-  const res = await fetch('/api/slides/thumb?id=' + id + '&n=' + n, { headers: hdrs() });
+  const res = await fetch('/api/slides/thumb?id=' + id + '&n=' + n + (id === 0 && sview ? '&v=' + encodeURIComponent(sview.v) : ''), { headers: hdrs() });
   if (!res.ok) throw new Error('thumb');
   const url = URL.createObjectURL(await res.blob());
   thumbCache.set(key, url);

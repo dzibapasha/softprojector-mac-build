@@ -464,5 +464,24 @@ QString PictureWidget::slideShowsSignature() const
     QStringList parts;
     for (const SlideShowInfo &s : slideShows)
         parts << QString::number(s.slideSwId) + QLatin1Char(':') + s.name;
+    QString unsavedName;
+    const QList<SlideShowItem> unsaved = unsavedSlides(&unsavedName);
+    if (!unsaved.isEmpty())
+    {
+        QString names;
+        for (const SlideShowItem &it : unsaved)
+            names += it.name + QLatin1Char('/');
+        parts << QStringLiteral("unsaved:%1:%2:%3").arg(unsaved.size()).arg(unsavedName, names);
+    }
     return QString::number(qHash(parts.join(QLatin1Char('|'))), 36);
+}
+
+QList<SlideShowItem> PictureWidget::unsavedSlides(QString *name) const
+{
+    // a saved slide show that is unchanged is in the list already
+    if (slides.isEmpty() || (currentSlideShow.slideShowId > 0 && slides.size() == currentSlideShow.slides.size()))
+        return QList<SlideShowItem>();
+    if (name)
+        *name = currentSlideShow.name;
+    return slides;
 }

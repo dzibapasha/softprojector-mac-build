@@ -31,6 +31,7 @@
 #include <QSqlQuery>
 #include <QStatusBar>
 #include <QSettings>
+#include <QBuffer>
 #include <QRegularExpression>
 
 // ---------------------------------------------------------------------------
@@ -931,6 +932,23 @@ QJsonObject SoftProjector::remoteSlideShows()
     o.insert(QStringLiteral("ok"), true);
     QJsonArray list;
 
+    // pictures put into the Pictures tab on the computer but not saved: first in the list, id 0
+    QString unsavedName;
+    const QList<SlideShowItem> unsaved = pictureWidget->unsavedSlides(&unsavedName);
+    if (!unsaved.isEmpty())
+    {
+        const QString lang = remoteLang();
+        QJsonObject item;
+        item.insert(QStringLiteral("id"), 0);
+        item.insert(QStringLiteral("name"), unsavedName.isEmpty()
+                        ? remoteText(lang, "Pictures on the computer", "Картинки на компьютере", "Картинки на комп'ютері")
+                        : unsavedName);
+        item.insert(QStringLiteral("count"), unsaved.size());
+        item.insert(QStringLiteral("unsaved"), true);
+        item.insert(QStringLiteral("v"), pictureWidget->slideShowsSignature());
+        list.append(item);
+    }
+
     QSqlQuery q;
     if (q.exec(QStringLiteral("SELECT s.id, s.name, (SELECT COUNT(*) FROM Slides WHERE ss_id = s.id) "
                               "FROM SlideShows s ORDER BY s.id")))
@@ -950,6 +968,20 @@ QJsonObject SoftProjector::remoteSlideShows()
 
 QByteArray SoftProjector::remoteSlideThumb(int showId, int index)
 {
+    if (showId == 0)
+    {
+        const QList<SlideShowItem> unsaved = pictureWidget->unsavedSlides(nullptr);
+        if (index < 0 || index >= unsaved.size())
+            return QByteArray();
+        const SlideShowItem &it = unsaved.at(index);
+        QPixmap pix = !it.imagePreview.isNull() ? it.imagePreview
+                    : it.image.scaled(400, 400, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+        QByteArray out;
+        QBuffer buf(&out);
+        buf.open(QIODevice::WriteOnly);
+        pix.save(&buf, "JPG", 85);
+        return out;
+    }
     QSqlQuery q;
     q.prepare(QStringLiteral("SELECT pix_prev FROM Slides WHERE ss_id = ? AND p_order = ?"));
     q.addBindValue(showId);
@@ -961,7 +993,17 @@ QByteArray SoftProjector::remoteSlideThumb(int showId, int index)
 
 bool SoftProjector::remoteShowSlideShow(int showId, int index)
 {
-    if (showId <= 0)
+    if (showId == 0)
+    {
+        QString name;
+        QList<SlideShowItem> unsaved = pictureWidget->unsavedSlides(&name);
+        if (unsaved.isEmpty())
+            return false;
+        index = qBound(0, index, int(unsaved.size()) - 1);
+        setPictureList(unsaved, index, name);
+        return true;
+    }
+    if (showId < 0)
         return false;
 
     // loadSlideShow() does not check that the slide show exists, so check here.
